@@ -18,6 +18,12 @@ label{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}label:first
 textarea,select,input{width:100%;font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:4px;padding:10px 12px}
 textarea{resize:vertical;min-height:72px}.row{display:grid;grid-template-columns:2fr 1fr;gap:16px}
 .prompt-tips{background:var(--paper);border-left:3px solid var(--judge);padding:10px 14px;margin:8px 0 12px;color:var(--muted);font-size:13px}.prompt-tips strong{color:var(--ink)}.prompt-tips ol{margin:4px 0 0;padding-left:20px}
+.examples{margin:16px 0 8px}.examples-label{margin:0 0 8px;color:var(--muted);font-size:13px}.example-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.example-card{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-height:94px;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);text-align:left;white-space:normal}
+.example-card:hover{border-color:var(--def);background:var(--def-bg)}
+.example-card small{color:var(--def);font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.example-card strong{font-size:13px}
+.example-card span{color:var(--muted);font-size:12px;font-weight:400;line-height:1.4}
 button{font:600 15px var(--sans);cursor:pointer;border:0;border-radius:4px;padding:11px 20px;background:var(--ink);color:var(--paper)}
 button:disabled{opacity:.5;cursor:default}button.ghost{background:none;color:var(--ink);border:1px solid var(--line);padding:6px 12px;font-weight:500}
 :focus-visible{outline:3px solid var(--judge);outline-offset:2px}.hint{font-size:13px;color:var(--muted);margin:6px 0 0}
@@ -42,7 +48,7 @@ button:disabled{opacity:.5;cursor:default}button.ghost{background:none;color:var
 .conf{font-size:14px;margin:6px 0 20px}.cols{display:grid;grid-template-columns:1fr 1fr;gap:24px}.cols h4{margin:0 0 6px}.cols ul,.cols ol{margin:0;padding-left:20px}
 .guard{font-size:14px;color:var(--muted);margin-top:18px;border-top:1px solid var(--line);padding-top:12px}
 #history{display:flex;gap:8px;flex-wrap:wrap}[hidden]{display:none!important}
-@media (max-width:720px){.row,.bench,.cols,.jury{grid-template-columns:1fr}.wrap{padding:16px 14px 48px}}
+@media (max-width:720px){.row,.bench,.cols,.jury{grid-template-columns:1fr}.example-list{grid-template-columns:1fr}.example-card{min-height:0}.wrap{padding:16px 14px 48px}}
 @media (prefers-reduced-motion:reduce){.meter div{transition:none}.pipe .active i{animation:none}}
 </style>
 </head>
@@ -62,6 +68,10 @@ button:disabled{opacity:.5;cursor:default}button.ghost{background:none;color:var
 <div id="app" hidden>
 <section class="panel">
   <h2>Open a case</h2>
+  <div class="examples" aria-label="Try a sample case">
+    <p class="examples-label">Choose an example to fill the form and run it:</p>
+    <div class="example-list" id="examples"></div>
+  </div>
   <label for="case">What are you deciding?</label>
   <div class="prompt-tips"><strong>For a useful result:</strong><ol>
     <li>State the specific choice and options you are weighing.</li>
@@ -94,12 +104,36 @@ button:disabled{opacity:.5;cursor:default}button.ghost{background:none;color:var
 </div>
 <script>
 const $=s=>document.querySelector(s),STAGES=["defender","prosecutor","factcheck","jury","judge"];
+const EXAMPLES=[
+  {title:"Career change",mode:"Career move",summary:"Change careers without risking income?",case:"Should I move from customer support into an AI operations role now, or build a portfolio while keeping my current job?",context:"I have one year of customer-support experience, beginner Python skills, five hours a week to study, and three months of savings. I value stable income but want better long-term growth."},
+  {title:"Startup idea",mode:"Startup idea",summary:"Test a focused product idea.",case:"Should I build an AI appointment reminder tool for independent dental clinics?",context:"I can spend six weeks and up to $500 on a prototype. I have not spoken to potential customers yet. I want evidence of demand before investing more."},
+  {title:"Tech architecture",mode:"Tech architecture",summary:"Choose a sensible early architecture.",case:"Should I start with one FastAPI service and SQLite, or use microservices and PostgreSQL for a new small web app?",context:"I am the only developer, expect fewer than 100 early users, and want to keep hosting and maintenance simple while leaving room to grow."}
+];
 let cfg={},timer=null;
 function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 function hdr(){return {"content-type":"application/json"}}
 function showErr(m){const e=$("#err");e.textContent=m||"";e.hidden=!m}
 function showAuthError(m){const e=$("#authErr");e.textContent=m||"";e.hidden=!m}
 function ids(){try{return JSON.parse(localStorage.getItem("cc-cases")||"[]")}catch(e){return[]}}
+function drawExamples(){
+  const box=$("#examples");
+  EXAMPLES.forEach((example,index)=>{
+    const button=el("button","example-card");
+    button.type="button";
+    button.append(el("small",null,example.mode),el("strong",null,example.title),el("span",null,example.summary));
+    button.setAttribute("aria-label",example.title+": "+example.summary+" Run this example.");
+    button.onclick=()=>runExample(index);
+    box.append(button);
+  });
+}
+function runExample(index){
+  if($("#go").disabled)return;
+  const example=EXAMPLES[index];
+  $("#case").value=example.case;
+  $("#ctx").value=example.context;
+  $("#mode").value=example.mode;
+  submit();
+}
 function forget(id){const remaining=ids().filter(x=>x.id!==id);try{localStorage.setItem("cc-cases",JSON.stringify(remaining))}catch(e){}drawHistory()}
 function remember(id,label,key){const l=ids().filter(x=>x.id!==id&&(!key||x.key!==key));l.unshift({id,label:label.slice(0,40),key});try{localStorage.setItem("cc-cases",JSON.stringify(l.slice(0,8)))}catch(e){}drawHistory()}
 async function loadHistory(){
@@ -179,6 +213,7 @@ async function login(){
   finally{$("#login").disabled=false}
 }
 $("#go").onclick=submit;
+drawExamples();
 $("#login").onclick=login;
 $("#accessToken").addEventListener("keydown",e=>{if(e.key==="Enter")login()});
 $("#logout").onclick=async()=>{await fetch("/api/auth/logout",{method:"POST"});showAuth()};

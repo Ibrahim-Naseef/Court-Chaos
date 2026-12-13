@@ -2,7 +2,7 @@
 
 A multi-agent AI debate arena. You submit a decision. A **Defender**, **Prosecutor**, **Fact-checker**, a **3-juror jury** and a **Judge** argue it out and return a verdict with a confidence score, risks and next steps.
 
-Everything ships as **one Docker image** (FastAPI + web UI + SQLite). It includes **guardrails**, **evals**, **tests** and a **CI pipeline**.
+Everything ships as **one Docker image** (FastAPI + web UI + SQLite). It includes **guardrails**, **evals** and **tests**.
 
 > A thinking aid, not an oracle. Models share blind spots, so verify important facts yourself.
 
@@ -10,10 +10,87 @@ Everything ships as **one Docker image** (FastAPI + web UI + SQLite). It include
 
 ## How it works
 
+### Component architecture
+
+```mermaid
+flowchart TB
+    Person([User])
+    Browser["Browser UI<br/>case form · progress · results"]
+    API["FastAPI<br/>auth · rate limits · case API"]
+    Input["Input guardrails<br/>validation · injection checks · PII redaction"]
+    Store[("SQLite<br/>case status · stage results · history")]
+    Worker["Background trial runner"]
+    Router["LLM client and router<br/>primary · model fallbacks · provider fallbacks"]
+    Search["DuckDuckGo search<br/>optional fact-check evidence"]
+    Output["Output guardrails<br/>calibration · consistency · secret scrubbing"]
+
+    subgraph Trial["Decision trial"]
+        Defender["Defender"]
+        Prosecutor["Prosecutor"]
+        Claims["Claim extraction"]
+        Check["Evidence check"]
+        Jury["Three jurors<br/>run in parallel"]
+        Judge["Judge"]
+        Defender --> Prosecutor --> Claims
+        Claims --> Check
+        Check --> Jury --> Judge
+    end
+
+    Person --> Browser
+    Browser -->|"POST case"| API
+    API --> Input --> Store
+    API -->|"schedule background task"| Worker
+    Worker --> Defender
+    Router <--> Trial
+    Check <--> Search
+    Judge --> Output --> Store
+    API -->|"read status and partial results"| Store
+    API --> Browser
 ```
-Browser  ->  FastAPI  ->  input guardrails  ->  Defender -> Prosecutor -> Fact-checker -> Jury (3, parallel) -> Judge
-                                                                                                   |
-                                  output guardrails (consistency, calibration, leak scrub) <-------'   -> SQLite
+
+### Request and persistence sequence
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant UI as Browser UI
+    participant API as FastAPI
+    participant Guard as Input guardrails
+    participant DB as SQLite
+    participant Trial as Trial runner
+    participant LLM as LLM provider router
+    participant Web as Web search
+    participant Output as Output guardrails
+
+    User->>UI: Submit decision and context
+    UI->>API: POST /api/cases
+    API->>Guard: Validate, detect injection, redact PII
+    Guard-->>API: Safe case input
+    API->>DB: Save queued case
+    API-->>UI: 202 Accepted + case ID
+    API-)Trial: Start background trial
+    Trial->>LLM: Defender, then Prosecutor
+    Trial->>DB: Save stage results
+    Trial->>LLM: Extract checkable claims
+    Trial->>Web: Search claim evidence (when enabled)
+    Web-->>Trial: Search snippets
+    Trial->>LLM: Check snippets against claims
+    par Juror 1
+        Trial->>LLM: Vote independently
+    and Juror 2
+        Trial->>LLM: Vote independently
+    and Juror 3
+        Trial->>LLM: Vote independently
+    end
+    Trial->>LLM: Judge synthesizes the arguments and jury
+    Trial->>Output: Calibrate ruling and scrub output
+    Output->>DB: Save guarded verdict and mark complete
+    loop Until complete
+        UI->>API: GET /api/cases/{id}
+        API->>DB: Read current status and partial results
+        DB-->>API: Case record
+        API-->>UI: Progress and available results
+    end
 ```
 
 - **Input:** a case (max 2000 chars), optional context, and a case type.
@@ -40,7 +117,6 @@ chaos-court/
 ├── evals/               eval runner + datasets (guardrail cases, debate cases)
 ├── tests/               pytest unit and API tests
 ├── scripts/smoke_test.sh  end-to-end check against a running server
-├── .github/workflows/ci.yml  tests -> evals -> build -> smoke test -> push to GHCR
 ├── Dockerfile  docker-compose.yml  .env.example  requirements*.txt
 ```
 
@@ -53,10 +129,10 @@ chaos-court/
 - Optional: Python 3.12 if you want to run tests without Docker.
 - An LLM API key **or** nothing at all (use the offline `mock` mode first).
 
-### Step 1. Unzip and open a terminal
+### Step 1. Clone the repository
 ```bash
-unzip chaos-court.zip
-cd chaos-court
+git clone https://github.com/Ibrahim-Naseef/Court-Chaos.git
+cd Court-Chaos
 ```
 
 ### Step 2. Try it with no key (offline mock model)
@@ -67,15 +143,15 @@ docker run --rm -p 8000:8000 -e LLM_PROVIDER=mock chaos-court
 Open http://localhost:8000 and click **Open case**. The mock model returns canned answers, so you can see the whole flow, the guardrails and the UI without spending anything.
 
 ### Step 3. Use a real model
-Create your env file and add a key:
+Copy the example settings, then add your provider API key:
 ```bash
 cp .env.example .env
 ```
-Edit `.env`:
+The example is prefilled with the OpenRouter provider, model IDs and fallback model IDs configured for this project. Put your own key in `.env`:
 ```
-LLM_PROVIDER=anthropic        # or openai
-LLM_API_KEY=your_key_here
+LLM_API_KEY=your_openrouter_api_key
 ```
+Keep `.env` private; it is ignored by Git. Change the model IDs to models enabled for your account.
 To continue a trial when a model is rate-limited, unavailable, or repeatedly
 returns invalid structured output, configure up to nine provider-compatible
 alternatives in `LLM_FALLBACK_MODELS`, separated by commas. The configured
@@ -88,8 +164,8 @@ or availability differ between models.
 
 For example, with an OpenAI-compatible endpoint:
 ```
-LLM_MODEL=primary-model-id
-LLM_FALLBACK_MODELS=alternative-model-1,alternative-model-2
+LLM_MODEL=nvidia/nemotron-3.5-lightning:free
+LLM_FALLBACK_MODELS=liquid/lfm-3-1.7b:free,meta/muse-ember-1.1:free
 ```
 To fail over across providers, set `LLM_FALLBACK_BACKENDS` to a JSON array of
 up to four distinct, authorized endpoints. A request tries the primary provider
@@ -141,7 +217,7 @@ Against your real model, with LLM-as-judge scoring:
 ```bash
 LLM_PROVIDER=anthropic LLM_API_KEY=your_key python -m evals.run_evals --judge
 ```
-Results print to the terminal and save to `evals/reports/latest.json`. The command exits with code 1 if the pass rate is below `--min-pass` (default 0.9), so CI can block bad changes.
+Results print to the terminal and save to `evals/reports/latest.json`. The command exits with code 1 if the pass rate is below `--min-pass` (default 0.9).
 
 ### Step 7. Smoke test a running container
 ```bash
@@ -187,15 +263,27 @@ Add your own cases as new lines in `evals/datasets/*.jsonl`.
 
 ---
 
-## Deploy it (live)
+## Deploy to Render
 
-GitHub Actions and Jenkins **build and test**; they don't host. Run the image on a container host.
+Render builds and runs the Dockerfile directly from your GitHub repository; a separate container registry is not required.
 
-1. **Push to GitHub.** CI (`.github/workflows/ci.yml`) runs tests and evals, builds the image, smoke tests it, and on `main` pushes it to `ghcr.io/<you>/<repo>:latest`.
-2. **Pick a container host** that can run a Docker image, such as Render, Fly.io, Railway, Google Cloud Run or Hugging Face Spaces (Docker). Free tiers change, so check their pricing pages.
-3. **Set these environment variables on the host** (never in the image): `LLM_PROVIDER`, `LLM_API_KEY`, `ACCESS_TOKEN`, `TRUST_PROXY=1`, and optionally `RATE_LIMIT_PER_MIN`, `MAX_CASES_PER_DAY`.
-4. **Attach a persistent disk at `/data`** if you want case history to survive redeploys. Without one, history resets on each deploy.
-5. Open the host's HTTPS URL, sign in with the access token, and run a case. The token is exchanged for a short-lived Secure, HttpOnly cookie; it is not exposed to frontend JavaScript.
+1. Push the repository to GitHub.
+2. In the [Render Dashboard](https://dashboard.render.com/), choose **New → Web Service**, connect the repository, and select the `main` branch.
+3. Let Render detect the `Dockerfile` (or choose Docker as the runtime). Use the default build and start commands.
+4. In the service's **Environment** settings, add:
+   - `LLM_PROVIDER` = `openai`
+   - `OPENAI_BASE_URL` = `https://openrouter.ai/api/v1`
+   - `LLM_MODEL` = `nvidia/nemotron-3.5-lightning:free`
+   - `LLM_API_KEY` = your OpenRouter key (mark it as a secret)
+   - `LLM_FALLBACK_MODELS` = `liquid/lfm-3-1.7b:free,meta/muse-ember-1.1:free`
+   - `TRUST_PROXY` = `1`
+   - `ENABLE_SEARCH` = `1`
+   - `DATA_DIR` = `/data`
+   - `ACCESS_TOKEN` = a private sign-in token for the prototype (leave blank only if you intentionally want an unrestricted public demo)
+5. If you need case data to survive restarts and deploys, attach a persistent disk mounted at `/data`. Render persistent disks may require a paid plan; without a disk, SQLite history can be lost when the service restarts.
+6. Click **Create Web Service**. When the deployment finishes, open its HTTPS URL. Render can automatically redeploy when you push later changes to the connected branch.
+
+Free model IDs and provider quotas can change. If a configured model is unavailable on your account, replace it in the Render environment settings with a currently enabled model. Never paste API keys into the repository or README.
 
 Vercel is a poor fit for this single image: trials run as background tasks and the history is a SQLite file, and both assume a long-lived process.
 
