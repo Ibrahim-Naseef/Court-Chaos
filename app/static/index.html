@@ -44,66 +44,6 @@ button:disabled{opacity:.5;cursor:default}button.ghost{background:none;color:var
 #history{display:flex;gap:8px;flex-wrap:wrap}[hidden]{display:none!important}
 @media (max-width:720px){.row,.bench,.cols,.jury{grid-template-columns:1fr}.wrap{padding:16px 14px 48px}}
 @media (prefers-reduced-motion:reduce){.meter div{transition:none}.pipe .active i{animation:none}}
-
-:root{color-scheme:light;--paper:#f6f7f8;--card:#fff;--ink:#20282e;--muted:#68747c;--line:#e1e5e8;--def:#286b56;--def-bg:#edf5f0;--pro:#a84237;--pro-bg:#faf0ee;--judge:#806324;--judge-bg:#f8f4e9;--serif:Georgia,"Times New Roman",serif;--sans:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-@media(prefers-color-scheme:dark){:root{color-scheme:dark;--paper:#13181d;--card:#1b2228;--ink:#edf0f2;--muted:#a4afb6;--line:#303940;--def:#78c6a5;--def-bg:#1d3029;--pro:#ee9288;--pro-bg:#382321;--judge:#e0c47b;--judge-bg:#302a1d}}
-body{min-height:100vh;background:var(--paper);font-size:15px;line-height:1.6;letter-spacing:.005em}
-.wrap{max-width:960px;padding:24px 24px 72px}
-header{align-items:center;border-bottom:1px solid var(--line);padding:0 0 16px;margin-bottom:52px}
-.brand{font:650 22px/1 var(--sans);letter-spacing:-.04em}
-.brand span{color:var(--ink)}
-.meta{font-size:12px;color:var(--muted)}
-h2{font:600 19px/1.3 var(--sans);letter-spacing:-.02em}
-.hero{max-width:720px;margin:0 auto 34px}
-.eyebrow{margin:0 0 12px;color:var(--def);font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
-.hero h1{max-width:660px;margin:0;font:500 clamp(38px,6.8vw,64px)/1.04 var(--serif);letter-spacing:-.055em}
-.hero h1 em{color:var(--def);font-weight:500}
-.hero-copy{max-width:540px;margin:18px 0 0;color:var(--muted);font-size:16px;line-height:1.65}
-.panel{border:1px solid var(--line);border-radius:12px;padding:26px;margin:0 auto 18px;box-shadow:0 2px 8px rgba(20,30,40,.025)}
-label{margin-top:18px;font-size:13px}
-textarea,select,input{border-radius:7px;background:var(--card);padding:12px 13px;font-size:14px}
-textarea{min-height:100px}
-textarea:focus,select:focus,input:focus{border-color:var(--def);box-shadow:0 0 0 3px color-mix(in srgb,var(--def) 12%,transparent);outline:0}
-.prompt-tips{margin:14px 0 12px;padding:12px 14px;border:1px solid var(--line);border-left:2px solid var(--def);border-radius:0 7px 7px 0;background:var(--paper);font-size:12px}
-.actions{margin-top:18px}
-button{min-height:42px;padding:10px 17px;border-radius:7px;background:var(--ink);color:var(--card);font-size:13px;transition:background .15s ease,border-color .15s ease}
-button:not(:disabled):hover{background:var(--def)}
-button.ghost{min-height:34px;border-radius:6px;background:transparent;color:var(--ink);box-shadow:none}
-button.ghost:hover{border-color:var(--ink);background:transparent}
-.primary-btn{display:inline-flex;align-items:center;justify-content:center;gap:9px}
-.primary-btn svg{width:16px;height:16px}
-.primary-btn.is-loading svg{display:none}
-.primary-btn.is-loading:before{content:"";width:15px;height:15px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite}
-.err{border-radius:7px}
-.pipe{gap:7px;margin:0 0 18px}
-.pipe li{padding:6px 10px;border-radius:6px;background:var(--card);font-size:12px}
-.pipe .active{border-color:var(--def);color:var(--def)}
-.pipe .active i{background:var(--def);animation:p 1.2s infinite}
-.bench{gap:14px}
-.side{padding:19px;border:1px solid var(--line);border-top:2px solid;border-radius:9px;box-shadow:none}
-.def{background:var(--card);border-color:var(--def)}
-.pro{background:var(--card);border-color:var(--pro)}
-.side h3{font:600 17px/1.3 var(--sans)}
-.side li{margin-bottom:8px}
-.claims li{padding:12px 0}
-.tag{min-width:86px;border-radius:4px}
-.jury{gap:10px}
-.juror{padding:15px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
-.verdict{padding:26px;border:1px solid var(--line);border-top:3px solid var(--judge);border-radius:10px;background:var(--card);box-shadow:none}
-.ruling{font:500 clamp(30px,5vw,46px)/1.1 var(--serif);letter-spacing:-.035em}
-.meter{height:8px;border:0;background:var(--paper)}
-.meter div{background:var(--judge)}
-.loading-state{display:flex;align-items:center;gap:14px;margin:0 0 18px;padding:16px 18px;border:1px solid var(--line);border-radius:9px;background:var(--card)}
-.loader-ring{display:grid;place-items:center;flex:none;width:30px;height:30px;border:1px solid var(--line);border-radius:50%;background:transparent}
-.loader-ring:before{content:"";width:15px;height:15px;border:2px solid var(--line);border-top-color:var(--def);border-radius:50%;animation:spin .8s linear infinite}
-.loading-copy{display:grid;gap:1px}
-.loading-copy strong{font-size:13px;font-weight:600}
-.loading-copy span{font-size:12px;color:var(--muted)}
-.skeleton-row{display:none}
-#status:not(:empty):before{content:"";display:inline-block;width:10px;height:10px;margin-right:7px;vertical-align:-1px;border:1.5px solid var(--line);border-top-color:var(--def);border-radius:50%;animation:spin .8s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
-@media(max-width:720px){.wrap{padding:16px 16px 48px}header{margin-bottom:38px}.hero{margin-bottom:26px}.hero h1{font-size:clamp(38px,11vw,54px)}.hero-copy{font-size:15px}.panel{padding:19px}.pipe{gap:5px}.pipe li{padding:6px 8px;font-size:11px}}
-@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 </style>
 </head>
 <body>
@@ -120,13 +60,8 @@ button.ghost:hover{border-color:var(--ink);background:transparent}
 </section>
 
 <div id="app" hidden>
-<section class="hero" aria-labelledby="hero-title">
-  <p class="eyebrow">A decision, considered from every side</p>
-  <h1 id="hero-title">Make your next move <em>with clarity.</em></h1>
-  <p class="hero-copy">Bring a difficult choice. The court will challenge your assumptions, check factual claims, and help you see the next step.</p>
-</section>
 <section class="panel">
-  <h2><span class="heading-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 7v5c0 5 3.4 8 8 9 4.6-1 8-4 8-9V7l-8-4Z"/><path d="m8.5 12 2.2 2.2 4.8-5"/></svg></span>Open a case</h2>
+  <h2>Open a case</h2>
   <label for="case">What are you deciding?</label>
   <div class="prompt-tips"><strong>For a useful result:</strong><ol>
     <li>State the specific choice and options you are weighing.</li>
@@ -140,7 +75,7 @@ button.ghost:hover{border-color:var(--ink);background:transparent}
     <div><label for="mode">Case type</label><select id="mode"><option>Startup idea</option><option>Career move</option><option>Tech architecture</option><option>Essay topic</option></select>
     </div>
   </div>
-  <div class="actions"><button id="go" class="primary-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg><span>Open case</span></button><span class="hint" style="margin:0" id="status" role="status" aria-live="polite"></span></div>
+  <div class="actions"><button id="go">Open case</button><span class="hint" style="margin:0" id="status"></span></div>
   <div class="err" id="err" role="alert" hidden></div>
 </section>
 
@@ -150,10 +85,6 @@ button.ghost:hover{border-color:var(--ink);background:transparent}
   <ul class="pipe" id="pipe" aria-label="Trial progress">
     <li><i></i>Defender</li><li><i></i>Prosecutor</li><li><i></i>Fact-check</li><li><i></i>Jury</li><li><i></i>Judge</li>
   </ul>
-  <div class="loading-state" id="loading" hidden role="status" aria-live="polite">
-    <div class="loading-head"><span class="loader-ring" aria-hidden="true"></span><div class="loading-copy"><strong id="loadingTitle">Preparing the hearing</strong><span id="loadingText">The court is reviewing your case.</span></div></div>
-    <div class="skeleton-row" aria-hidden="true"><span class="skeleton-card"></span><span class="skeleton-card"></span></div>
-  </div>
   <div class="bench" id="bench"></div>
   <section class="panel" id="claimsec" hidden><h2>Fact-check</h2><ul class="claims" id="claims"></ul></section>
   <section class="panel" id="jurysec" hidden><h2>Jury</h2><div class="jury" id="jury"></div></section>
@@ -163,22 +94,27 @@ button.ghost:hover{border-color:var(--ink);background:transparent}
 </div>
 <script>
 const $=s=>document.querySelector(s),STAGES=["defender","prosecutor","factcheck","jury","judge"];
-const STAGE_LABELS={defender:"Defender is preparing an argument",prosecutor:"Prosecutor is reviewing the case",factcheck:"Fact-checking claims against sources",jury:"The jury is considering both sides",judge:"The judge is preparing a verdict"};
 let cfg={},timer=null;
 function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 function hdr(){return {"content-type":"application/json"}}
 function showErr(m){const e=$("#err");e.textContent=m||"";e.hidden=!m}
 function showAuthError(m){const e=$("#authErr");e.textContent=m||"";e.hidden=!m}
 function ids(){try{return JSON.parse(localStorage.getItem("cc-cases")||"[]")}catch(e){return[]}}
+function forget(id){const remaining=ids().filter(x=>x.id!==id);try{localStorage.setItem("cc-cases",JSON.stringify(remaining))}catch(e){}drawHistory()}
 function remember(id,label,key){const l=ids().filter(x=>x.id!==id&&(!key||x.key!==key));l.unshift({id,label:label.slice(0,40),key});try{localStorage.setItem("cc-cases",JSON.stringify(l.slice(0,8)))}catch(e){}drawHistory()}
 async function loadHistory(){
   const entries=ids();
   const loaded=await Promise.all(entries.map(async x=>{
-    if(x.key)return x;
-    try{const r=await fetch("/api/cases/"+x.id,{headers:hdr()});if(!r.ok)return x;const c=await r.json();return {...x,key:c.decision_key}}catch(e){return x}
+    try{
+      const r=await fetch("/api/cases/"+x.id,{headers:hdr()});
+      if(r.status===404)return null;
+      if(!r.ok)return x;
+      const c=await r.json();
+      return {...x,key:c.decision_key};
+    }catch(e){return x}
   }));
   const current=ids(),known=new Set(entries.map(x=>x.id));
-  const merged=[...current.filter(x=>!known.has(x.id)),...loaded];
+  const merged=[...current.filter(x=>!known.has(x.id)),...loaded.filter(Boolean)];
   const seen=new Set(),latest=[];
   for(const x of merged){if(x.key&&seen.has(x.key))continue;if(x.key)seen.add(x.key);latest.push(x)}
   try{localStorage.setItem("cc-cases",JSON.stringify(latest.slice(0,8)))}catch(e){}
@@ -191,9 +127,6 @@ function list(tag,items){const u=el(tag);items.forEach(i=>u.append(el("li",null,
 function render(c){
   const r=c.result||{},idx=STAGES.indexOf(c.stage);
   $("#trial").hidden=false;
-  $("#loading").hidden=c.status!=="running";
-  $("#loadingTitle").textContent=STAGE_LABELS[c.stage]||"The court is in session";
-  $("#loadingText").textContent="Results appear here as each stage completes.";
   document.querySelectorAll("#pipe li").forEach((li,i)=>{li.className=c.status==="done"||(idx>=0&&i<idx)?"done":(i===idx&&c.status!=="error"?"active":"")});
   const bench=$("#bench");bench.replaceChildren();
   if(r.defender)bench.append(side("def","Defender","Argues for your idea",r.defender.points));
@@ -215,10 +148,11 @@ async function poll(id){
   clearInterval(timer);showErr("");
   const tick=async()=>{
     const res=await fetch("/api/cases/"+id,{headers:hdr()});
-    if(res.status===401){clearInterval(timer);$("#go").disabled=false;$("#go").classList.remove("is-loading");showAuth();return}
-    if(!res.ok){clearInterval(timer);showErr("Could not load that case.");$("#go").disabled=false;$("#go").classList.remove("is-loading");return}
+    if(res.status===401){clearInterval(timer);showAuth();return}
+    if(res.status===404){clearInterval(timer);forget(id);$("#trial").hidden=true;showErr("This case was deleted and has been removed from your history.");$("#go").disabled=false;$("#status").textContent="";return}
+    if(!res.ok){clearInterval(timer);showErr("Could not load that case.");$("#go").disabled=false;return}
     const c=await res.json();render(c);
-    if(c.status==="done"||c.status==="error"){clearInterval(timer);$("#go").disabled=false;$("#go").classList.remove("is-loading");$("#status").textContent=""}
+    if(c.status==="done"||c.status==="error"){clearInterval(timer);$("#go").disabled=false;$("#status").textContent=""}
     else $("#status").textContent="The court is in session…";
   };
   await tick();timer=setInterval(tick,1200);
@@ -226,16 +160,15 @@ async function poll(id){
 async function submit(){
   showErr("");
   $("#go").disabled=true;
-  $("#go").classList.add("is-loading");
   const body={case:$("#case").value,context:$("#ctx").value,mode:$("#mode").value};
   try{
     const res=await fetch("/api/cases",{method:"POST",headers:hdr(),body:JSON.stringify(body)});
     const data=await res.json();
-    if(!res.ok){const d=data.detail;showErr(typeof d==="object"&&d.message?d.message:"Could not open the case. Check the form.");$("#go").disabled=false;$("#go").classList.remove("is-loading");return}
+    if(!res.ok){const d=data.detail;showErr(typeof d==="object"&&d.message?d.message:"Could not open the case. Check the form.");$("#go").disabled=false;return}
     remember(data.id,body.case,data.decision_key);
     if(data.redactions&&data.redactions.length)$("#status").textContent="Removed from your text: "+data.redactions.join(", ");
     poll(data.id);
-  }catch(e){showErr("Could not reach the server.");$("#go").disabled=false;$("#go").classList.remove("is-loading")}
+  }catch(e){showErr("Could not reach the server.");$("#go").disabled=false}
 }
 function showAuth(){clearInterval(timer);$("#app").hidden=true;$("#authGate").hidden=false;$("#logout").hidden=true;$("#accessToken").focus()}
 function showApp(){showAuthError("");$("#authGate").hidden=true;$("#app").hidden=false;$("#logout").hidden=!(cfg.requires_token);loadHistory()}
