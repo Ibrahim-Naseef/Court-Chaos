@@ -4,51 +4,27 @@ A multi-agent AI debate arena. You submit a decision. A **Defender**, **Prosecut
 
 Everything ships as **one Docker image** (FastAPI + web UI + SQLite). It includes **guardrails**, **evals** and **tests**.
 
-![Chaos Court demo](demo.gif)
-
 > A thinking aid, not an oracle. Models share blind spots, so verify important facts yourself.
 
 ---
 
 ## How it works
 
-### Component architecture
+![Chaos Court workflow](docs/ChaosCourt_Characters.gif)
 
-```mermaid
-flowchart TB
-    Person([User])
-    Browser["Browser UI<br/>case form · progress · results"]
-    API["FastAPI<br/>auth · rate limits · case API"]
-    Input["Input guardrails<br/>validation · injection checks · PII redaction"]
-    Store[("SQLite<br/>case status · stage results · history")]
-    Worker["Background trial runner"]
-    Router["LLM client and router<br/>primary · model fallbacks · provider fallbacks"]
-    Search["DuckDuckGo search<br/>optional fact-check evidence"]
-    Output["Output guardrails<br/>calibration · consistency · secret scrubbing"]
+1. **Submit** a decision you want stress-tested.
+2. **Safety check** refuses unsafe, prompt-injection or non-decision input.
+3. **Redact** hides emails, cards and API keys before anything is stored.
+4. **Save** the clean case, then the trial starts in the background.
+5. **Defender** argues FOR, **Prosecutor** argues AGAINST.
+6. **Fact-Checker** searches the web and marks key claims verified, unverified or false.
+7. **Jury** of 3 votes independently.
+8. **Judge** rules: Proceed, Proceed with conditions, or Do not proceed.
+9. **Output guardrails** cap shaky confidence and scrub secrets.
+10. **Verdict** shows the ruling, risks and next steps.
+11. **Evals** (52 tests) check the guardrails and full trials; pass rate must be 90%+.
 
-    subgraph Trial["Decision trial"]
-        Defender["Defender"]
-        Prosecutor["Prosecutor"]
-        Claims["Claim extraction"]
-        Check["Evidence check"]
-        Jury["Three jurors<br/>run in parallel"]
-        Judge["Judge"]
-        Defender --> Prosecutor --> Claims
-        Claims --> Check
-        Check --> Jury --> Judge
-    end
 
-    Person --> Browser
-    Browser -->|"POST case"| API
-    API --> Input --> Store
-    API -->|"schedule background task"| Worker
-    Worker --> Defender
-    Router <--> Trial
-    Check <--> Search
-    Judge --> Output --> Store
-    API -->|"read status and partial results"| Store
-    API --> Browser
-```
 
 ### Request and persistence sequence
 
