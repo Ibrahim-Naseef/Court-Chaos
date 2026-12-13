@@ -68,6 +68,7 @@ def test_llm_uses_next_model_after_rate_limit(monkeypatch):
         ("https://api.groq.com/openai/v1/chat/completions", "groq-model"),
     ]
     assert llm.model_for_role("defender") == "groq-model"
+    assert [target.model for target in llm.model_candidates(role="prosecutor")] == ["groq-model"]
 
     attempts.clear()
     budget_llm = LLMClient(replace(settings, max_llm_calls=1))

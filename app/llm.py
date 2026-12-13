@@ -120,8 +120,8 @@ class LLMClient:
         if requested:
             requested_target = LLMTarget(self._primary, requested)
             targets = [requested_target, *(target for target in targets if target != requested_target)]
-        elif role and role in self._role_targets:
-            preferred = self._role_targets[role]
+        elif role:
+            preferred = self._role_targets.get(role, self._active_target)
             if preferred in targets:
                 index = targets.index(preferred)
                 targets = targets[index:]
