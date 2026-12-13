@@ -92,7 +92,7 @@ class LLMClient:
                     return "".join(b.get("text", "") for b in r.json().get("content", []))
                 if p == "openai":
                     r = await c.post(
-                        "https://api.openai.com/v1/chat/completions",
+                        f"{self.s.openai_base_url}/chat/completions",
                         headers={"Authorization": f"Bearer {self.s.api_key}"},
                         json={"model": model, "temperature": temperature, "max_tokens": max_tokens,
                               "messages": [{"role": "system", "content": system},

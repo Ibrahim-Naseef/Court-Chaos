@@ -24,6 +24,7 @@ class Settings:
     model: str
     api_key: str
     ollama_url: str
+    openai_base_url: str
     enable_search: bool
     access_token: str
     rate_limit_per_min: int
@@ -43,6 +44,7 @@ def get_settings() -> Settings:
         model=os.getenv("LLM_MODEL", "").strip() or DEFAULT_MODELS.get(provider, ""),
         api_key=os.getenv("LLM_API_KEY", "").strip(),
         ollama_url=os.getenv("OLLAMA_URL", "http://localhost:11434").rstrip("/"),
+        openai_base_url=os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/"),
         enable_search=os.getenv("ENABLE_SEARCH", "1") == "1",
         access_token=os.getenv("ACCESS_TOKEN", "").strip(),
         rate_limit_per_min=_int("RATE_LIMIT_PER_MIN", 5),
