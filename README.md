@@ -4,13 +4,15 @@ A multi-agent AI debate arena. You submit a decision. A **Defender**, **Prosecut
 
 Everything ships as **one Docker image** (FastAPI + web UI + SQLite). It includes **guardrails**, **evals** and **tests**.
 
+[**Try the live website**](https://court-chaos.onrender.com/)
+
 > A thinking aid, not an oracle. Models share blind spots, so verify important facts yourself.
 
 ---
 
 ## How it works
 
-![Chaos Court workflow](docs/ChaosCourt_Characters.gif)
+![Chaos Court workflow](Assets/ChaosCourt_Characters.gif)
 
 1. **Submit** a decision you want stress-tested.
 2. **Safety check** refuses unsafe, prompt-injection or non-decision input.
@@ -295,3 +297,20 @@ Vercel is a poor fit for this single image: trials run as background tasks and t
 
 ## Privacy note
 Case IDs are long random values and the browser remembers only your own. There is no public list of cases. Redacted text is what gets stored and sent to the model. When web search is on, the short search query for each checked claim is sent to DuckDuckGo; set `ENABLE_SEARCH=0` to keep everything off third-party search. Cases are deleted automatically after `RETENTION_DAYS` (default 30) and you can delete one at any time with the **Delete this case** button.
+
+## Screenshots
+
+### 1. Start a case
+Choose a sample or enter a decision, add context, and select a case type.
+
+![Chaos Court case form](Assets/Image1.png)
+
+### 2. Compare arguments and check claims
+Review the Defender and Prosecutor arguments alongside evidence-based fact-check results.
+
+![Chaos Court arguments and fact-check](Assets/Image2.png)
+
+### 3. Review the jury and verdict
+See each juror’s vote, the judge’s ruling, confidence, key risks, and suggested next steps.
+
+![Chaos Court jury and verdict](Assets/Image3.png)
