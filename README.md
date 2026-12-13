@@ -18,7 +18,10 @@ Browser  ->  FastAPI  ->  input guardrails  ->  Defender -> Prosecutor -> Fact-c
 
 - **Input:** a case (max 2000 chars), optional context, and a case type.
 - **Output:** verdict (`Proceed`, `Proceed with conditions`, `Do not proceed`), confidence 0-100, strongest arguments, risks, next steps, fact-check flags, jury votes, and any guardrail notes.
-- One trial uses **8 LLM calls**: defender, prosecutor, claim extraction, claim check, 3 jurors, judge.
+- Defender completes first and its arguments are saved before Prosecutor starts rebutting them. The three jurors run in parallel.
+- One trial uses **7 LLM calls when search is disabled or returns no results**, or 8 when claim checking is needed: defender, prosecutor, claim extraction, optional claim check, 3 jurors, judge. Jurors run concurrently; fallback attempts add calls.
+
+For useful results, state the specific choice and options, include relevant facts and constraints (such as goals, timeline, budget, or experience), and explain what matters most or remains uncertain. Leave out private details.
 
 ## Project layout
 
@@ -73,6 +76,21 @@ Edit `.env`:
 LLM_PROVIDER=anthropic        # or openai
 LLM_API_KEY=your_key_here
 ```
+To continue a trial when a model is rate-limited, unavailable, or repeatedly
+returns invalid structured output, configure up to nine provider-compatible
+alternatives in `LLM_FALLBACK_MODELS`, separated by commas. The configured
+`LLM_MODEL` is tried first; the app switches to the next available model and
+keeps using it for later calls in that trial. Model IDs and free-tier quotas
+vary by provider/account, so only include models enabled for your endpoint.
+Each fallback request counts toward `MAX_LLM_CALLS_PER_CASE`.
+Fallbacks cannot bypass provider-wide account quotas; they only help when limits
+or availability differ between models.
+
+For example, with an OpenAI-compatible endpoint:
+```
+LLM_MODEL=primary-model-id
+LLM_FALLBACK_MODELS=alternative-model-1,alternative-model-2
+```
 Run with a volume so case history survives restarts:
 ```bash
 docker run --rm -p 8000:8000 --env-file .env -v court-data:/data chaos-court
@@ -83,7 +101,7 @@ docker compose up --build
 ```
 Open http://localhost:8000. Stop with `Ctrl+C`.
 
-Set a **spending limit** in your provider's dashboard. A trial makes 8 calls. Also see the cost limits below.
+Set a **spending limit** in your provider's dashboard. A trial normally makes 8 calls; model fallback attempts can add more, counted against `MAX_LLM_CALLS_PER_CASE`.
 
 ### Step 4. (Optional) Free local models with Ollama
 ```bash
@@ -128,13 +146,16 @@ Results print to the terminal and save to `evals/reports/latest.json`. The comma
 | Input | Delimiter neutralising so user text can't close `<case>` tags | `neutralise_delimiters` |
 | Prompting | Every agent is told user text and web snippets are **data, not instructions** | `agents.SAFETY` |
 | Search | Web snippets are filtered for injection lines before the model sees them | `sanitize_untrusted` |
-| Output | Strict JSON schema validation with one retry, then the trial stops safely | `agents.ask_json` |
+| Output | Strict JSON schema validation; invalid replies advance to the next configured model | `agents.ask_json` |
 | Output | Consistency: majority-against jury softens a plain "Proceed" | `guardrails.check_output` |
 | Output | Calibration caps: false claim caps confidence at 75, split jury or 2+ unverified claims at 85 | `guardrails.check_output` |
 | Output | Secret and system-prompt leak scrubbing on every string | `guardrails.scrub_result` |
 | Cost / abuse | Per-IP rate limit, daily case cap, max LLM calls per case, request timeout | `main.py`, `config.py` |
 | Access | Optional `ACCESS_TOKEN` so strangers can't use your API key | `main.py` |
 | UI | LLM text is rendered with `textContent`, never `innerHTML` (no XSS) | `static/index.html` |
+| UI | Access token exchanged for a 12-hour Secure, HttpOnly cookie; never exposed to frontend JavaScript | `main.py`, `static/index.html` |
+
+Recent cases deduplicate exact decision text (case and whitespace insensitive), retaining the newest case. This uses a SHA-256 fingerprint, not embeddings. Vector databases are not enabled because semantic retrieval would add latency and does not accelerate the LLM calls.
 
 These are heuristics, not a guarantee. Regex checks can miss clever attacks, so keep the cost limits and access token on for public deployments, and add cases to `evals/datasets/` whenever you find a new failure.
 
@@ -159,7 +180,7 @@ GitHub Actions and Jenkins **build and test**; they don't host. Run the image on
 2. **Pick a container host** that can run a Docker image, such as Render, Fly.io, Railway, Google Cloud Run or Hugging Face Spaces (Docker). Free tiers change, so check their pricing pages.
 3. **Set these environment variables on the host** (never in the image): `LLM_PROVIDER`, `LLM_API_KEY`, `ACCESS_TOKEN`, `TRUST_PROXY=1`, and optionally `RATE_LIMIT_PER_MIN`, `MAX_CASES_PER_DAY`.
 4. **Attach a persistent disk at `/data`** if you want case history to survive redeploys. Without one, history resets on each deploy.
-5. Open the host's URL, enter your access token, and run a case.
+5. Open the host's HTTPS URL, sign in with the access token, and run a case. The token is exchanged for a short-lived Secure, HttpOnly cookie; it is not exposed to frontend JavaScript.
 
 Vercel is a poor fit for this single image: trials run as background tasks and the history is a SQLite file, and both assume a long-lived process.
 

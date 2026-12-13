@@ -27,12 +27,14 @@ async def run_trial(case_in: CaseIn, llm, progress=None) -> dict:
     result["claims"] = [c.model_dump() for c in claims]
 
     await stage("jury")
-    votes = await asyncio.gather(*[agents.juror_vote(llm, case_in, defence, prosecution, claims, i)
-                                   for i in range(len(agents.PERSONAS))])
-    result["votes"] = list(votes)
+    votes = await asyncio.gather(*[
+        agents.juror_vote(llm, case_in, defence, prosecution, claims, i)
+        for i in range(len(agents.PERSONAS))
+    ])
+    result["votes"] = votes
 
     await stage("judge")
-    verdict = await agents.judge(llm, case_in, defence, prosecution, claims, list(votes))
+    verdict = await agents.judge(llm, case_in, defence, prosecution, claims, votes)
     verdict, notes = g.check_output(verdict, result["votes"], result["claims"])
     result["verdict"] = verdict.model_dump()
     result["notes"] += notes

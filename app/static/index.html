@@ -17,6 +17,7 @@ h2{font:700 22px/1.2 var(--serif);margin:0 0 12px}
 label{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}label:first-of-type{margin-top:0}
 textarea,select,input{width:100%;font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:4px;padding:10px 12px}
 textarea{resize:vertical;min-height:72px}.row{display:grid;grid-template-columns:2fr 1fr;gap:16px}
+.prompt-tips{background:var(--paper);border-left:3px solid var(--judge);padding:10px 14px;margin:8px 0 12px;color:var(--muted);font-size:13px}.prompt-tips strong{color:var(--ink)}.prompt-tips ol{margin:4px 0 0;padding-left:20px}
 button{font:600 15px var(--sans);cursor:pointer;border:0;border-radius:4px;padding:11px 20px;background:var(--ink);color:var(--paper)}
 button:disabled{opacity:.5;cursor:default}button.ghost{background:none;color:var(--ink);border:1px solid var(--line);padding:6px 12px;font-weight:500}
 :focus-visible{outline:3px solid var(--judge);outline-offset:2px}.hint{font-size:13px;color:var(--muted);margin:6px 0 0}
@@ -47,17 +48,32 @@ button:disabled{opacity:.5;cursor:default}button.ghost{background:none;color:var
 </head>
 <body>
 <div class="wrap">
-<header><div class="brand">Chaos <span>Court</span></div><div class="meta" id="meta"></div></header>
+<header><div class="brand">Chaos <span>Court</span></div><div class="meta" id="meta"></div><button id="logout" class="ghost" hidden>Log out</button></header>
 
+<section id="authGate" class="panel" hidden>
+  <h2>Sign in</h2>
+  <p class="hint">Enter the access token configured for this server. It is exchanged for a Secure, HttpOnly session cookie and is not saved in browser storage. Remote deployments must use HTTPS.</p>
+  <label for="accessToken">Access token</label>
+  <input id="accessToken" type="password" autocomplete="current-password">
+  <div class="actions"><button id="login">Sign in</button></div>
+  <div class="err" id="authErr" role="alert" hidden></div>
+</section>
+
+<div id="app" hidden>
 <section class="panel">
   <h2>Open a case</h2>
   <label for="case">What are you deciding?</label>
+  <div class="prompt-tips"><strong>For a useful result:</strong><ol>
+    <li>State the specific choice and options you are weighing.</li>
+    <li>Include relevant facts and constraints, like goals, timeline, budget, or experience.</li>
+    <li>Say what matters most and what is uncertain; leave out private details.</li>
+  </ol></div>
   <textarea id="case" maxlength="2000" placeholder="Example: Should I quit my job to build a SaaS for dentists?"></textarea>
   <div class="row">
     <div><label for="ctx">Context</label><textarea id="ctx" maxlength="2000" placeholder="Savings, experience, constraints"></textarea>
     <p class="hint">Emails, phone numbers and card numbers are removed before anything is sent to the model.</p></div>
     <div><label for="mode">Case type</label><select id="mode"><option>Startup idea</option><option>Career move</option><option>Tech architecture</option><option>Essay topic</option></select>
-    <div id="tokrow" hidden><label for="tok">Access token</label><input id="tok" type="password" autocomplete="off"></div></div>
+    </div>
   </div>
   <div class="actions"><button id="go">Open case</button><span class="hint" style="margin:0" id="status"></span></div>
   <div class="err" id="err" role="alert" hidden></div>
@@ -75,14 +91,29 @@ button:disabled{opacity:.5;cursor:default}button.ghost{background:none;color:var
   <section class="verdict" id="verdict" hidden></section>
 </section>
 </div>
+</div>
 <script>
 const $=s=>document.querySelector(s),STAGES=["defender","prosecutor","factcheck","jury","judge"];
 let cfg={},timer=null;
 function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
-function hdr(){const h={"content-type":"application/json"},t=localStorage.getItem("cc-token");if(t)h["x-access-token"]=t;return h}
+function hdr(){return {"content-type":"application/json"}}
 function showErr(m){const e=$("#err");e.textContent=m||"";e.hidden=!m}
+function showAuthError(m){const e=$("#authErr");e.textContent=m||"";e.hidden=!m}
 function ids(){try{return JSON.parse(localStorage.getItem("cc-cases")||"[]")}catch(e){return[]}}
-function remember(id,label){const l=ids().filter(x=>x.id!==id);l.unshift({id,label:label.slice(0,40)});try{localStorage.setItem("cc-cases",JSON.stringify(l.slice(0,8)))}catch(e){}drawHistory()}
+function remember(id,label,key){const l=ids().filter(x=>x.id!==id&&(!key||x.key!==key));l.unshift({id,label:label.slice(0,40),key});try{localStorage.setItem("cc-cases",JSON.stringify(l.slice(0,8)))}catch(e){}drawHistory()}
+async function loadHistory(){
+  const entries=ids();
+  const loaded=await Promise.all(entries.map(async x=>{
+    if(x.key)return x;
+    try{const r=await fetch("/api/cases/"+x.id,{headers:hdr()});if(!r.ok)return x;const c=await r.json();return {...x,key:c.decision_key}}catch(e){return x}
+  }));
+  const current=ids(),known=new Set(entries.map(x=>x.id));
+  const merged=[...current.filter(x=>!known.has(x.id)),...loaded];
+  const seen=new Set(),latest=[];
+  for(const x of merged){if(x.key&&seen.has(x.key))continue;if(x.key)seen.add(x.key);latest.push(x)}
+  try{localStorage.setItem("cc-cases",JSON.stringify(latest.slice(0,8)))}catch(e){}
+  drawHistory()
+}
 function drawHistory(){const box=$("#history");box.replaceChildren();const l=ids();$("#histsec").hidden=!l.length;
   l.forEach(x=>{const b=el("button","ghost",x.label);b.onclick=()=>{poll(x.id)};box.append(b)})}
 function side(cls,title,role,pts){const a=el("article","side "+cls);a.append(el("h3",null,title),el("p","role",role));const u=el("ul");pts.forEach(p=>u.append(el("li",null,p)));a.append(u);return a}
@@ -111,6 +142,7 @@ async function poll(id){
   clearInterval(timer);showErr("");
   const tick=async()=>{
     const res=await fetch("/api/cases/"+id,{headers:hdr()});
+    if(res.status===401){clearInterval(timer);showAuth();return}
     if(!res.ok){clearInterval(timer);showErr("Could not load that case.");$("#go").disabled=false;return}
     const c=await res.json();render(c);
     if(c.status==="done"||c.status==="error"){clearInterval(timer);$("#go").disabled=false;$("#status").textContent=""}
@@ -119,20 +151,31 @@ async function poll(id){
   await tick();timer=setInterval(tick,1200);
 }
 async function submit(){
-  showErr("");if($("#tok").value)localStorage.setItem("cc-token",$("#tok").value);
+  showErr("");
   $("#go").disabled=true;
   const body={case:$("#case").value,context:$("#ctx").value,mode:$("#mode").value};
   try{
     const res=await fetch("/api/cases",{method:"POST",headers:hdr(),body:JSON.stringify(body)});
     const data=await res.json();
     if(!res.ok){const d=data.detail;showErr(typeof d==="object"&&d.message?d.message:"Could not open the case. Check the form.");$("#go").disabled=false;return}
-    remember(data.id,body.case);
+    remember(data.id,body.case,data.decision_key);
     if(data.redactions&&data.redactions.length)$("#status").textContent="Removed from your text: "+data.redactions.join(", ");
     poll(data.id);
   }catch(e){showErr("Could not reach the server.");$("#go").disabled=false}
 }
+function showAuth(){clearInterval(timer);$("#app").hidden=true;$("#authGate").hidden=false;$("#logout").hidden=true;$("#accessToken").focus()}
+function showApp(){showAuthError("");$("#authGate").hidden=true;$("#app").hidden=false;$("#logout").hidden=!(cfg.requires_token);loadHistory()}
+async function login(){
+  showAuthError("");$("#login").disabled=true;
+  try{const r=await fetch("/api/auth/login",{method:"POST",headers:hdr(),body:JSON.stringify({token:$("#accessToken").value})});const d=await r.json();if(!r.ok){showAuthError(d.detail?.message||"Sign-in failed.");return}$("#accessToken").value="";showApp()}
+  catch(e){showAuthError("Could not reach the server.")}
+  finally{$("#login").disabled=false}
+}
 $("#go").onclick=submit;
-(async()=>{try{cfg=await (await fetch("/api/config")).json();$("#meta").textContent="Model: "+cfg.provider+(cfg.provider==="mock"?" (offline demo)":" / "+cfg.model);$("#tokrow").hidden=!cfg.requires_token}catch(e){}drawHistory()})();
+$("#login").onclick=login;
+$("#accessToken").addEventListener("keydown",e=>{if(e.key==="Enter")login()});
+$("#logout").onclick=async()=>{await fetch("/api/auth/logout",{method:"POST"});showAuth()};
+(async()=>{try{cfg=await (await fetch("/api/config")).json();$("#meta").textContent="Model: "+cfg.provider+(cfg.provider==="mock"?" (offline demo)":" / "+cfg.model);const r=await fetch("/api/auth/status");if(!r.ok)throw new Error("auth status failed");const s=await r.json();if(s.requires_token&&!s.authenticated)showAuth();else showApp()}catch(e){showAuth();showAuthError("Could not load app configuration.")}})();
 </script>
 </body>
 </html>

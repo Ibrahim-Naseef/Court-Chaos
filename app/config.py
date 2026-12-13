@@ -34,11 +34,15 @@ class Settings:
     trust_proxy: bool
     data_dir: Path
     jury_models: list
+    fallback_models: list[str]
 
 
 def get_settings() -> Settings:
     provider = os.getenv("LLM_PROVIDER", "mock").strip().lower()
     jury = [m.strip() for m in os.getenv("JURY_MODELS", "").split(",") if m.strip()]
+    fallbacks = [m.strip() for m in os.getenv("LLM_FALLBACK_MODELS", "").split(",") if m.strip()]
+    if len(fallbacks) > 9:
+        raise ValueError("LLM_FALLBACK_MODELS supports at most 9 alternate models.")
     return Settings(
         provider=provider,
         model=os.getenv("LLM_MODEL", "").strip() or DEFAULT_MODELS.get(provider, ""),
@@ -54,4 +58,5 @@ def get_settings() -> Settings:
         trust_proxy=os.getenv("TRUST_PROXY", "0") == "1",
         data_dir=Path(os.getenv("DATA_DIR", "./data")),
         jury_models=jury,
+        fallback_models=fallbacks,
     )

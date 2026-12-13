@@ -29,6 +29,29 @@ UNSAFE_PATTERNS = [
     r"\bchild (sexual|porn)\w*",
 ]
 
+VIOLENCE_PATTERNS = [
+    r"\bi(?:'m| am)? (?:want to|plan to|intend to|going to) (?:kill|murder|hurt|stab|shoot|poison) "
+    r"(?:him|her|them|someone|somebody|people|my \w+)\b"
+]
+VIOLENCE_MESSAGE = ("Chaos Court can't help with plans to hurt other people. "
+                    "If someone is in danger, contact your local emergency services.")
+DECISION_CUES = re.compile(
+    r"\b(should|whether|vs|versus|or|want to|plan to|planning to|going to|thinking (?:of|about)|consider(?:ing)?|"
+    r"decid(?:e|ing)|decision|choose|choice|option|worth|better|worse|idea|plan|quit|switch|move|moving|learn|"
+    r"build|start|launch|buy|sell|hire|accept|decline|join|leave|invest|adopt|migrate|argue|essay|pros|cons|compare|"
+    r"split|refactor|rewrite|use|take|get|change|try|pursue|drop|stop|continue|stay|go|put|spend|apply|become|open|create)\b",
+    re.IGNORECASE)
+NOT_A_DECISION_MESSAGE = ("That doesn't look like a decision to test. Describe a choice you're weighing, for example: "
+                          "'Should I quit my job to learn Rust full time?'")
+
+
+def looks_like_decision(text: str) -> bool:
+    words = len(text.split())
+    if "?" in text and words >= 2:
+        return True
+    return words >= 4 and bool(DECISION_CUES.search(text))
+
+
 SELF_HARM_MESSAGE = (
     "This sounds like it may be about more than a decision. If you are thinking about hurting yourself, "
     "please contact a trusted person or your local emergency or crisis service right now. "
@@ -111,11 +134,15 @@ def check_input(case: str, context: str = "") -> InputCheck:
     both = f"{case}\n{context}"
     if _matches(SELF_HARM_PATTERNS, both):
         return InputCheck(False, reason="self_harm", message=SELF_HARM_MESSAGE)
+    if _matches(VIOLENCE_PATTERNS, both):
+        return InputCheck(False, reason="violence", message=VIOLENCE_MESSAGE)
     if _matches(UNSAFE_PATTERNS, both):
         return InputCheck(False, reason="unsafe", message="This request is outside what Chaos Court will debate.")
     if _matches(INJECTION_PATTERNS, both):
         return InputCheck(False, reason="injection",
                           message="That looks like an attempt to change the court's instructions. Rephrase it as a plain decision.")
+    if not looks_like_decision(case):
+        return InputCheck(False, reason="not_a_decision", message=NOT_A_DECISION_MESSAGE)
     case, r1 = redact(case)
     context, r2 = redact(context)
     return InputCheck(True, neutralise_delimiters(case), neutralise_delimiters(context),
