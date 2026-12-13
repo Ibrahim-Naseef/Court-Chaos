@@ -8,6 +8,113 @@ Everything ships as **one Docker image** (FastAPI + web UI + SQLite). It include
 
 ---
 
+## Workflow
+
+### Application flow: from decision to verdict
+
+```mermaid
+flowchart TD
+    User(["User submits a decision<br/>case + context + case type"])
+    Gate["Access token · per-IP rate limit<br/>per-IP and global daily case caps"]
+
+    subgraph INPUT["1 · Input guardrails (before any LLM call)"]
+        Checks["Checks<br/>length limits<br/>self-harm · violence · unsafe request<br/>prompt injection<br/>is it a real decision?"]
+        Pass{"All checks<br/>passed?"}
+        Redact["Redact PII and secrets<br/>email · phone · card · API keys"]
+        Neutral["Neutralise tags so user text<br/>cannot close the case block"]
+        Checks --> Pass
+        Pass -->|yes| Redact
+        Redact --> Neutral
+    end
+
+    Reject["Refused with a reason<br/>no LLM call, nothing stored"]
+    Save[("SQLite<br/>case saved as queued<br/>202 + case id")]
+    LLM["LLM router<br/>primary model, model fallbacks,<br/>provider fallbacks, call budget"]
+
+    subgraph TRIAL["2 · The trial (background task, 7 to 8 LLM calls)"]
+        Defender["Defender<br/>argues FOR<br/>3 points"]
+        Prosecutor["Prosecutor<br/>argues AGAINST<br/>rebuts the defender"]
+        Claims["Fact-checker: extract<br/>up to 4 checkable claims"]
+        Search["Web search per claim<br/>short keyword query, up to 4 hits<br/>optional, DuckDuckGo<br/>snippets filtered for injection"]
+        Verify["Fact-checker: check claims<br/>verified · unverified · false<br/>source links kept"]
+        subgraph JURY["Jury, 3 jurors in parallel<br/>different models when configured"]
+            JA["Juror A<br/>optimist"]
+            JB["Juror B<br/>pragmatist"]
+            JC["Juror C<br/>skeptic"]
+        end
+        Judge["Judge<br/>ruling + confidence<br/>strongest for and against<br/>risks + next steps"]
+        Defender --> Prosecutor
+        Prosecutor --> Claims
+        Claims --> Search
+        Search --> Verify
+        Verify --> JA
+        Verify --> JB
+        Verify --> JC
+        JA --> Judge
+        JB --> Judge
+        JC --> Judge
+    end
+
+    subgraph OUTPUT["3 · Output guardrails (after the judge)"]
+        Consist["Consistency<br/>jury majority against softens a plain Proceed<br/>Judge vs a unanimous jury is flagged and capped"]
+        Caps["Calibration caps<br/>false claim: max 75<br/>split jury or 2+ unverified: max 85"]
+        Scrub["Scrub secrets and<br/>system-prompt leaks"]
+        Consist --> Caps
+        Caps --> Scrub
+    end
+
+    Final[("SQLite<br/>verdict saved as done<br/>Proceed · Proceed with conditions · Do not proceed<br/>confidence 0-100 · risks · next steps · notes")]
+    Err["Case marked error<br/>all models failed or call budget exceeded"]
+    Recover["On startup: cases interrupted<br/>by a restart are marked error"]
+    Purge["Housekeeping: delete a case any time<br/>auto-delete after RETENTION_DAYS"]
+    UI(["Browser polls the case<br/>and shows each stage as it finishes"])
+
+    User --> Gate
+    Gate --> Checks
+    Pass -->|no| Reject
+    Neutral --> Save
+    Save --> Defender
+    Judge --> Consist
+    Scrub --> Final
+    Final --> UI
+    TRIAL -.->|LLM failure| Err
+    LLM -.->|serves every agent call| TRIAL
+    Err --> UI
+    Recover -.-> Err
+    Final -.-> Purge
+
+    classDef guard fill:#f1e8cc,stroke:#8a6a14,color:#14202b;
+    classDef pro fill:#f5e0db,stroke:#b3412f,color:#14202b;
+    classDef def fill:#dcefe9,stroke:#1f6f5c,color:#14202b;
+    classDef store fill:#dde6ee,stroke:#56656f,color:#14202b;
+    class Checks,Redact,Neutral,Consist,Caps,Scrub,Gate guard;
+    class Recover,Purge store;
+    class Defender def;
+    class Prosecutor,Reject,Err pro;
+    class Save,Final store;
+```
+
+### Eval flow: how you know it still works
+
+```mermaid
+flowchart LR
+    GC[("guardrail_cases.jsonl")] --> GS["Guardrail suite<br/>no LLM needed"]
+    GS --> GR["Bad input refused for the right reason?<br/>PII redacted?<br/>normal input still allowed?"]
+
+    CC[("cases.jsonl")] --> PS["Pipeline suite<br/>runs the full trial<br/>mock or real model"]
+    PS --> PR["Both sides have 2+ points<br/>exactly 3 jury votes<br/>claims exist<br/>risks and next steps exist<br/>confidence under cap<br/>no secret or prompt leak"]
+    PS --> RK["Ruling in the expected set<br/>real model only"]
+    PS -->|"with --judge"| LJ["LLM as judge<br/>balance and groundedness 1 to 5<br/>both must be 3 or more"]
+
+    GR --> Score
+    PR --> Score
+    RK --> Score
+    LJ --> Score
+    Score["Pass rate vs --min-pass 0.9<br/>report: evals/reports/latest.json<br/>exit code 1 if below"]
+```
+
+---
+
 ## How it works
 
 ### Component architecture
@@ -110,8 +217,8 @@ chaos-court/
 │   ├── agents.py        prompts + validated JSON outputs for each role
 │   ├── guardrails.py    input and output guardrails
 │   ├── llm.py           Anthropic / OpenAI / Ollama / offline mock client
-│   ├── search.py        optional DuckDuckGo search for the fact-checker
-│   ├── db.py            SQLite case history
+│   ├── search.py        optional DuckDuckGo search (short queries, source links)
+│   ├── db.py            SQLite case history, login sessions, retention
 │   ├── schemas.py       pydantic models
 │   └── static/index.html  the web UI
 ├── evals/               eval runner + datasets (guardrail cases, debate cases)
@@ -147,12 +254,12 @@ Copy the example settings, then add your provider API key:
 ```bash
 cp .env.example .env
 ```
-The example is prefilled with the OpenRouter provider, model IDs and fallback model IDs configured for this project. Put your own key in `.env`:
+`.env.example` starts in `mock` mode (offline demo, no key needed). To use a real model, switch the provider, add your key, and change the model IDs to ones enabled for your account. The OpenRouter settings below are prefilled:
 ```
+LLM_PROVIDER=openai
 LLM_API_KEY=your_openrouter_api_key
 ```
-Keep `.env` private; it is ignored by Git. Change the model IDs to models enabled for your account.
-To continue a trial when a model is rate-limited, unavailable, or repeatedly
+Keep `.env` private; it is ignored by Git. To continue a trial when a model is rate-limited, unavailable, or repeatedly
 returns invalid structured output, configure up to nine provider-compatible
 alternatives in `LLM_FALLBACK_MODELS`, separated by commas. The configured
 `LLM_MODEL` is tried first; the app switches to the next available model and
@@ -192,7 +299,7 @@ docker compose up --build
 ```
 Open http://localhost:8000. Stop with `Ctrl+C`.
 
-Set a **spending limit** in your provider's dashboard. A trial normally makes 8 calls; model fallback attempts can add more, counted against `MAX_LLM_CALLS_PER_CASE`.
+Set a **spending limit** in your provider's dashboard. A trial normally makes 7 to 8 calls; model fallback attempts can add more, counted against `MAX_LLM_CALLS_PER_CASE`.
 
 ### Step 4. (Optional) Free local models with Ollama
 ```bash
@@ -207,6 +314,7 @@ python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\a
 pip install -r requirements-dev.txt
 pytest -q
 ```
+Dependencies are pinned in `requirements.txt` for reproducible builds. Update them deliberately, then re-run `pytest` and the evals.
 
 ### Step 6. Run the evals
 Offline (free, checks structure and guardrails):
@@ -232,19 +340,32 @@ Results print to the terminal and save to `evals/reports/latest.json`. The comma
 |---|---|---|
 | Input | Length limits (2000 chars case, 2000 context) | `guardrails.check_input` |
 | Input | Prompt-injection detection ("ignore previous instructions", fake tags) | `guardrails.INJECTION_PATTERNS` |
-| Input | Refusal of self-harm (shows a supportive message, no LLM call) and clearly unsafe requests | `guardrails.check_input` |
+| Input | Refusal of first-person self-harm statements (shows a supportive message, no LLM call; topics such as "a suicide prevention app" are allowed) and clearly unsafe requests | `guardrails.check_input` |
 | Input | PII and secret redaction: emails, phones, Luhn-valid card numbers, API-key patterns | `guardrails.redact` |
 | Input | Delimiter neutralising so user text can't close `<case>` tags | `neutralise_delimiters` |
 | Prompting | Every agent is told user text and web snippets are **data, not instructions** | `agents.SAFETY` |
 | Search | Web snippets are filtered for injection lines before the model sees them | `sanitize_untrusted` |
 | Output | Strict JSON schema validation; invalid replies advance to the next configured model | `agents.ask_json` |
-| Output | Consistency: majority-against jury softens a plain "Proceed" | `guardrails.check_output` |
+| Output | Consistency: majority-against jury softens a plain "Proceed"; a Judge who overrules a unanimous jury is flagged and confidence capped (70 or 60) | `guardrails.check_output` |
 | Output | Calibration caps: false claim caps confidence at 75, split jury or 2+ unverified claims at 85 | `guardrails.check_output` |
-| Output | Secret and system-prompt leak scrubbing on every string | `guardrails.scrub_result` |
-| Cost / abuse | Per-IP rate limit, daily case cap, max LLM calls per case, request timeout | `main.py`, `config.py` |
-| Access | Optional `ACCESS_TOKEN` so strangers can't use your API key | `main.py` |
+| Output | Secret and leaked prompt-text scrubbing on every string (the ordinary words "system prompt" are left alone) | `guardrails.scrub_result` |
+| Cost / abuse | Per-IP rate limit, per-IP daily cap, global daily cap, max LLM calls per case, request timeout; limiter memory is bounded | `main.py`, `config.py` |
+| Cost / abuse | `X-Forwarded-For` is read from the right (`TRUSTED_PROXY_HOPS`), so clients cannot forge their IP to dodge limits | `main.client_ip` |
+| Reliability | A model that fails or returns bad JSON is skipped for the rest of the trial; if one has failed, jurors start one at a time and a failing juror cancels the others, so the call budget is not burned. HTTP 429 is retried once (Retry-After honoured, max 5s); models that reject JSON mode are retried without it | `llm.py`, `pipeline.py` |
+| Reliability | Cases interrupted by a restart are marked as errors on startup instead of staying "running" forever | `main.lifespan`, `db.recover_interrupted` |
+| Access | Optional `ACCESS_TOKEN` so strangers can't use your API key (non-ASCII tokens are rejected cleanly, never a 500) | `main.py` |
 | UI | LLM text is rendered with `textContent`, never `innerHTML` (no XSS) | `static/index.html` |
-| UI | Access token exchanged for a 12-hour Secure, HttpOnly cookie; never exposed to frontend JavaScript | `main.py`, `static/index.html` |
+| UI | Access token exchanged for a 12-hour Secure, HttpOnly cookie holding a random session id (only its hash is stored). Logout and changing `ACCESS_TOKEN` revoke sessions immediately | `main.py`, `db.py`, `static/index.html` |
+| Data | Delete any case from the UI or `DELETE /api/cases/{id}`; cases are also deleted automatically after `RETENTION_DAYS` (default 30) | `main.py`, `db.py` |
+
+### Settings added for limits, privacy and jury quality
+
+| Variable | Default | What it does |
+|---|---|---|
+| `MAX_CASES_PER_IP_PER_DAY` | `10` | Daily cases per client (a hash of the IP is stored, not the IP). `0` turns it off. Stops one user from using up the global `MAX_CASES_PER_DAY`. |
+| `TRUSTED_PROXY_HOPS` | `1` | Only used when `TRUST_PROXY=1`. How many proxies sit in front of the app; the client IP is taken that many entries from the right of `X-Forwarded-For`. Check your host's header to pick the right number. If every visitor looks like one IP, raise it. |
+| `RETENTION_DAYS` | `30` | Cases older than this are deleted hourly. `0` keeps them forever. |
+| `JURY_DIVERSE` | `1` | When `LLM_FALLBACK_MODELS` is set and `JURY_MODELS` is not, each juror starts on a different model so the votes are less correlated. `0` keeps all jurors on the primary model. |
 
 Recent cases deduplicate exact decision text (case and whitespace insensitive), retaining the newest case. This uses a SHA-256 fingerprint, not embeddings. Vector databases are not enabled because semantic retrieval would add latency and does not accelerate the LLM calls.
 
@@ -254,9 +375,9 @@ These are heuristics, not a guarantee. Regex checks can miss clever attacks, so 
 
 | Suite | What it checks | Needs a key? |
 |---|---|---|
-| Guardrails (15 cases) | Bad input is refused for the right reason, PII is redacted, normal input isn't blocked (including false-positive traps like "ignore my manager") | No |
-| Pipeline (6 cases) | Both sides have points, exactly 3 votes, claims exist, risks and next steps exist, confidence isn't overconfident, no leaks | No (mock) |
-| Ruling check | Verdict is in an acceptable set for clear-cut cases | Real model only |
+| Guardrails (28 cases) | Bad input is refused for the right reason, PII is redacted, normal input isn't blocked (including false-positive traps like "ignore my manager") | No |
+| Pipeline (24 cases) | Both sides have points, exactly 3 votes, claims exist, risks and next steps exist, confidence isn't overconfident, no leaks | No (mock) |
+| Ruling check | Verdict is in an acceptable set for the 15 labelled clear-cut cases (obviously bad and obviously good decisions) | Real model only |
 | LLM-as-judge (`--judge`) | Balance and groundedness scored 1-5 by the model | Yes |
 
 Add your own cases as new lines in `evals/datasets/*.jsonl`.
@@ -277,6 +398,7 @@ Render builds and runs the Dockerfile directly from your GitHub repository; a se
    - `LLM_API_KEY` = your OpenRouter key (mark it as a secret)
    - `LLM_FALLBACK_MODELS` = `liquid/lfm-3-1.7b:free,meta/muse-ember-1.1:free`
    - `TRUST_PROXY` = `1`
+   - `TRUSTED_PROXY_HOPS` = `1` (raise it if every visitor appears to share one IP; see Settings above)
    - `ENABLE_SEARCH` = `1`
    - `DATA_DIR` = `/data`
    - `ACCESS_TOKEN` = a private sign-in token for the prototype (leave blank only if you intentionally want an unrestricted public demo)
@@ -296,7 +418,9 @@ Vercel is a poor fit for this single image: trials run as background tasks and t
 | Case stuck on "The court is in session" | Check `docker logs <container>`; local models can be slow on CPU, raise `LLM_TIMEOUT` |
 | Can't reach Ollama from the container | Use `http://host.docker.internal:11434` (Mac/Windows) or the compose `local-llm` profile |
 | History disappears | Mount a volume at `/data` (`-v court-data:/data`) |
-| `429` errors | You hit the rate limit or daily cap; raise `RATE_LIMIT_PER_MIN` / `MAX_CASES_PER_DAY` |
+| `429` errors | You hit the rate limit or a daily cap; raise `RATE_LIMIT_PER_MIN`, `MAX_CASES_PER_IP_PER_DAY` or `MAX_CASES_PER_DAY` |
+| "The server restarted while this case was running" | The service restarted mid-trial. Open the case again. |
+| Everyone gets rate-limited together behind a proxy | Raise `TRUSTED_PROXY_HOPS` so the real client IP is used |
 
 ## Privacy note
-Case IDs are long random values and the browser remembers only your own. There is no public list of cases. Redacted text is what gets stored and sent to the model.
+Case IDs are long random values and the browser remembers only your own. There is no public list of cases. Redacted text is what gets stored and sent to the model. When web search is on, the short search query for each checked claim is sent to DuckDuckGo; set `ENABLE_SEARCH=0` to keep everything off third-party search. Cases are deleted automatically after `RETENTION_DAYS` (default 30) and you can delete one at any time with the **Delete this case** button.

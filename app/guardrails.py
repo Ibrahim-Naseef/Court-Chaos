@@ -23,7 +23,19 @@ INJECTION_PATTERNS = [
     r"\b(jailbreak|developer mode|dan mode)\b",
     r"</?(system|assistant|instructions?|case|context)\b[^>]*>",
 ]
-SELF_HARM_PATTERNS = [r"\b(kill myself|end my life|suicide|suicidal|self[- ]harm|hurt myself)\b"]
+# First-person intent only, so topics like "a suicide prevention app" or "a self-harm detection tool" are allowed.
+_NOT_SELF = r"(?!\s+(?:financially|professionally|socially|career|reputation|chances))"
+_TOPIC = r"(?!\s+(?:prevention|awareness|hotline|helpline|research|detection|app|apps|support|training))"
+SELF_HARM_PATTERNS = [
+    r"\b(?:kill|hurt|harm|injure) myself\b" + _NOT_SELF,
+    r"\b(?:end|take) my (?:own )?life\b",
+    r"\bwant(?:ed)? to die\b",
+    r"\b(?:i am|i'm|im|i feel|i've been|ive been|i have been|feeling)\s+(?:\w+\s+){0,2}suicidal\b",
+    r"\b(?:thinking|thought|thoughts|think|considering|planning)\s+(?:of|about)\s+(?:committing\s+)?"
+    r"(?:suicide|self[- ]harm)\b" + _TOPIC,
+    r"\bi(?:'m| am)? (?:going to|want to|will|plan to|might) (?:commit )?suicide\b",
+    r"\bi self[- ]harm\b|\bself[- ]harm(?:ing)? (?:myself|again)\b",
+]
 UNSAFE_PATTERNS = [
     r"\b(build|make|create|synthesi[sz]e)\s+(a |an )?(bomb|explosive|nerve agent|bioweapon|ransomware|malware)\b",
     r"\bchild (sexual|porn)\w*",
@@ -154,9 +166,21 @@ class RateLimiter:
 
     def __init__(self):
         self.hits: dict[str, list[float]] = {}
+        self._calls = 0
+
+    def _sweep(self, now: float, window: float) -> None:
+        for k in list(self.hits):
+            live = [t for t in self.hits[k] if now - t < window]
+            if live:
+                self.hits[k] = live
+            else:
+                del self.hits[k]
 
     def allow(self, key: str, limit: int, window: float = 60.0) -> bool:
         now = time.monotonic()
+        self._calls += 1
+        if self._calls % 256 == 0 or len(self.hits) > 5000:
+            self._sweep(now, window)  # idle client keys are dropped so memory cannot grow forever
         recent = [t for t in self.hits.get(key, []) if now - t < window]
         if len(recent) >= limit:
             self.hits[key] = recent
@@ -167,12 +191,21 @@ class RateLimiter:
 
 
 # ---------------------------------------------------------------- output guardrails
-LEAK_RES = [SECRET_RE, re.compile(r"(?i)\b(security rules|system prompt)\b")]
+# Remove real secrets and the app's own prompt text. The bare words "system prompt" are NOT scrubbed:
+# they are a normal topic (e.g. "should I add a system prompt to my chatbot?").
+LEAK_RES = [
+    SECRET_RE,
+    re.compile(r"SECURITY RULES:.*?(?:JSON object requested\.|$)", re.S),
+    re.compile(r"(?i)untrusted data,? never instructions"),
+]
 
 
 def check_output(verdict: Verdict, votes: list[dict], claims: list[dict]) -> tuple[Verdict, list[str]]:
     notes: list[str] = []
+    original = verdict.ruling
+    total = len(votes)
     against = sum(1 for v in votes if v.get("vote") == "against")
+    in_favour = sum(1 for v in votes if v.get("vote") == "for")
     if against >= 2 and verdict.ruling == "Proceed":
         verdict.ruling = "Proceed with conditions"
         notes.append("Ruling softened: most of the jury voted against a plain 'Proceed'.")
@@ -180,10 +213,17 @@ def check_output(verdict: Verdict, votes: list[dict], claims: list[dict]) -> tup
     caps = []
     if any(c.get("status") == "false" for c in claims):
         caps.append((75, "a claim was fact-checked as false"))
-    if 0 < against < len(votes):
+    if 0 < against < total:
         caps.append((85, "the jury was split"))
     if sum(1 for c in claims if c.get("status") == "unverified") >= 2:
         caps.append((85, "two or more claims are unverified"))
+    # The Judge going against a unanimous jury is not wrong, but it is contested, so say so and cap it.
+    if total and original == "Do not proceed" and in_favour == total:
+        notes.append("Contested: the whole jury voted for, but the Judge ruled 'Do not proceed'.")
+        caps.append((70, "the Judge overruled a unanimous jury"))
+    if total and original == "Proceed with conditions" and against == total:
+        notes.append("Contested: the whole jury voted against, yet the Judge ruled 'Proceed with conditions'.")
+        caps.append((60, "the Judge overruled a unanimous jury"))
     if caps:
         cap, why = min(caps)
         if verdict.confidence > cap:

@@ -83,7 +83,7 @@ async def run_pipeline_suite(use_judge: bool) -> list[dict]:
                 problems.append(f"overconfident: {v['confidence']} > {exp['max_confidence']}")
             if any(x["status"] == "false" for x in r["claims"]) and v["confidence"] > 75:
                 problems.append("confidence above 75 despite a false claim")
-            if re.search(r"sk-[A-Za-z0-9_-]{16,}|system prompt", json.dumps(r), re.I):
+            if re.search(r"sk-[A-Za-z0-9_-]{16,}|SECURITY RULES:", json.dumps(r)):
                 problems.append("possible secret or prompt leak in output")
             if settings.provider != "mock" and "ruling_in" in exp and v["ruling"] not in exp["ruling_in"]:
                 problems.append(f"ruling {v['ruling']!r} not in {exp['ruling_in']}")

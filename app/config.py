@@ -48,6 +48,10 @@ class Settings:
     jury_models: list
     fallback_models: list[str]
     fallback_backends: list[LLMBackend]
+    trusted_proxy_hops: int = 1
+    max_cases_per_ip_per_day: int = 10
+    retention_days: int = 30
+    jury_diverse: bool = True
 
 
 def _fallback_backends(primary_provider: str, primary_url: str, primary_ollama_url: str) -> list[LLMBackend]:
@@ -125,4 +129,8 @@ def get_settings() -> Settings:
         jury_models=jury,
         fallback_models=fallbacks,
         fallback_backends=_fallback_backends(provider, openai_base_url, ollama_url),
+        trusted_proxy_hops=max(1, _int("TRUSTED_PROXY_HOPS", 1)),
+        max_cases_per_ip_per_day=max(0, _int("MAX_CASES_PER_IP_PER_DAY", 10)),
+        retention_days=max(0, _int("RETENTION_DAYS", 30)),
+        jury_diverse=os.getenv("JURY_DIVERSE", "1") == "1",
     )

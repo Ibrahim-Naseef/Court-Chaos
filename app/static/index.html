@@ -37,7 +37,7 @@ button:disabled{opacity:.5;cursor:default}button.ghost{background:none;color:var
 .side{border-radius:6px;padding:18px;border-top:6px solid}.def{background:var(--def-bg);border-color:var(--def)}.pro{background:var(--pro-bg);border-color:var(--pro)}
 .side h3{font:700 18px var(--serif);margin:0}.def h3{color:var(--def)}.pro h3{color:var(--pro)}.role{font-size:13px;color:var(--muted);margin:0 0 10px}.side ul{margin:0;padding-left:18px}.side li{margin-bottom:6px}
 .claims{list-style:none;margin:0;padding:0}.claims li{display:flex;gap:12px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--line)}.claims li:last-child{border:0}
-.note{display:block;font-size:13px;color:var(--muted)}
+.note{display:block;font-size:13px;color:var(--muted)}.note a{color:var(--def)}
 .tag{flex:none;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;min-width:92px;text-align:center}
 .verified{background:var(--def-bg);color:var(--def)}.unverified{background:var(--judge-bg);color:var(--judge)}.false{background:var(--pro-bg);color:var(--pro)}
 .jury{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.juror{border:1px solid var(--line);border-radius:6px;padding:14px;background:var(--paper)}
@@ -99,6 +99,7 @@ button:disabled{opacity:.5;cursor:default}button.ghost{background:none;color:var
   <section class="panel" id="claimsec" hidden><h2>Fact-check</h2><ul class="claims" id="claims"></ul></section>
   <section class="panel" id="jurysec" hidden><h2>Jury</h2><div class="jury" id="jury"></div></section>
   <section class="verdict" id="verdict" hidden></section>
+  <div class="actions"><button id="delcase" class="ghost" hidden>Delete this case</button></div>
 </section>
 </div>
 </div>
@@ -109,7 +110,7 @@ const EXAMPLES=[
   {title:"Startup idea",mode:"Startup idea",summary:"Test a focused product idea.",case:"Should I build an AI appointment reminder tool for independent dental clinics?",context:"I can spend six weeks and up to $500 on a prototype. I have not spoken to potential customers yet. I want evidence of demand before investing more."},
   {title:"Tech architecture",mode:"Tech architecture",summary:"Choose a sensible early architecture.",case:"Should I start with one FastAPI service and SQLite, or use microservices and PostgreSQL for a new small web app?",context:"I am the only developer, expect fewer than 100 early users, and want to keep hosting and maintenance simple while leaving room to grow."}
 ];
-let cfg={},timer=null;
+let cfg={},timer=null,currentId=null;
 function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 function hdr(){return {"content-type":"application/json"}}
 function showErr(m){const e=$("#err");e.textContent=m||"";e.hidden=!m}
@@ -160,13 +161,13 @@ function side(cls,title,role,pts){const a=el("article","side "+cls);a.append(el(
 function list(tag,items){const u=el(tag);items.forEach(i=>u.append(el("li",null,i)));return u}
 function render(c){
   const r=c.result||{},idx=STAGES.indexOf(c.stage);
-  $("#trial").hidden=false;
+  $("#trial").hidden=false;$("#delcase").hidden=!(c.status==="done"||c.status==="error");
   document.querySelectorAll("#pipe li").forEach((li,i)=>{li.className=c.status==="done"||(idx>=0&&i<idx)?"done":(i===idx&&c.status!=="error"?"active":"")});
   const bench=$("#bench");bench.replaceChildren();
   if(r.defender)bench.append(side("def","Defender","Argues for your idea",r.defender.points));
   if(r.prosecutor)bench.append(side("pro","Prosecutor","Argues against and rebuts",r.prosecutor.points));
   const cl=$("#claims");cl.replaceChildren();$("#claimsec").hidden=!r.claims;
-  (r.claims||[]).forEach(x=>{const li=el("li");li.append(el("span","tag "+x.status,x.status[0].toUpperCase()+x.status.slice(1)));const d=el("div",null,x.text);if(x.note)d.append(el("span","note",x.note));li.append(d);cl.append(li)});
+  (r.claims||[]).forEach(x=>{const li=el("li");li.append(el("span","tag "+x.status,x.status[0].toUpperCase()+x.status.slice(1)));const d=el("div",null,x.text);if(x.note)d.append(el("span","note",x.note));const src=(x.sources||[]).filter(u=>/^https?:\/\//i.test(u));if(src.length){const sp=el("span","note","Sources: ");src.forEach((u,i)=>{let h=u;try{h=new URL(u).hostname}catch(e){}const a=el("a",null,h);a.href=u;a.target="_blank";a.rel="noopener noreferrer";if(i)sp.append(", ");sp.append(a)});d.append(sp)}li.append(d);cl.append(li)});
   const j=$("#jury");j.replaceChildren();$("#jurysec").hidden=!r.votes;
   (r.votes||[]).forEach(v=>{const d=el("div","juror");d.append(el("b",null,v.juror),el("small",null,v.persona+" · "+v.model),el("div","vote "+v.vote,v.vote==="for"?"Votes for":"Votes against"),el("small",null,v.reason));j.append(d)});
   const vd=$("#verdict");vd.hidden=!r.verdict;
@@ -179,7 +180,7 @@ function render(c){
   if(c.status==="error")showErr(c.error||"The trial failed.");
 }
 async function poll(id){
-  clearInterval(timer);showErr("");
+  currentId=id;clearInterval(timer);showErr("");
   const tick=async()=>{
     const res=await fetch("/api/cases/"+id,{headers:hdr()});
     if(res.status===401){clearInterval(timer);showAuth();return}
@@ -213,6 +214,7 @@ async function login(){
   finally{$("#login").disabled=false}
 }
 $("#go").onclick=submit;
+$("#delcase").onclick=async()=>{if(!currentId||!confirm("Delete this case permanently?"))return;clearInterval(timer);const r=await fetch("/api/cases/"+currentId,{method:"DELETE",headers:hdr()});if(r.ok||r.status===404){forget(currentId);$("#trial").hidden=true;currentId=null;showErr("")}else showErr("Could not delete the case.")};
 drawExamples();
 $("#login").onclick=login;
 $("#accessToken").addEventListener("keydown",e=>{if(e.key==="Enter")login()});

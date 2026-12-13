@@ -64,8 +64,42 @@ class Argument(BaseModel):
         return _clean_list(v)
 
 
+class ClaimItem(BaseModel):
+    text: str = Field(min_length=1)
+    query: str = ""
+
+    @model_validator(mode="before")
+    @classmethod
+    def _coerce(cls, v):
+        if isinstance(v, str):
+            return {"text": v}
+        if isinstance(v, dict):
+            v = dict(v)
+            if "text" not in v:
+                for key in ("claim", "statement", "fact"):
+                    if key in v:
+                        v["text"] = v[key]
+                        break
+            if "query" not in v:
+                for key in ("search_query", "q", "search"):
+                    if key in v:
+                        v["query"] = v[key]
+                        break
+        return v
+
+    @field_validator("text", "query", mode="before")
+    @classmethod
+    def _strip(cls, v):
+        return v.strip() if isinstance(v, str) else v
+
+    def search_query(self) -> str:
+        """A short web query; falls back to the first words of the claim if the model gave none."""
+        q = (self.query or self.text).strip()
+        return " ".join(q.split()[:12])[:120]
+
+
 class ClaimList(BaseModel):
-    claims: list[str] = Field(min_length=1)
+    claims: list[ClaimItem] = Field(min_length=1)
 
     @field_validator("claims", mode="before")
     @classmethod
@@ -75,7 +109,10 @@ class ClaimList(BaseModel):
     @field_validator("claims")
     @classmethod
     def _clean(cls, v):
-        return _clean_list(v, 250)
+        kept = [c.model_copy(update={"text": c.text[:250]}) for c in v if c.text]
+        if not kept:
+            raise ValueError("list is empty")
+        return kept
 
 
 _VERIFIED = {"verified", "true", "supported", "confirmed", "correct", "accurate", "valid"}
@@ -128,6 +165,7 @@ class Claim(BaseModel):
     text: str
     status: Literal["verified", "unverified", "false"]
     note: str = ""
+    sources: list[str] = Field(default_factory=list)  # http(s) pages the fact-checker was shown
 
 
 class VoteOut(BaseModel):

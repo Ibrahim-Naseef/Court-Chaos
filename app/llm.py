@@ -33,9 +33,9 @@ def mock_reply(role: str) -> str:
         ]}
     elif role == "claims":
         data = {"claims": [
-            "The problem described affects many businesses in this niche.",
-            "The target market is large enough to support a new product.",
-            "Existing competitors do not already solve this well.",
+            {"text": "The problem described affects many businesses in this niche.", "query": "niche business problem prevalence"},
+            {"text": "The target market is large enough to support a new product.", "query": "target market size"},
+            {"text": "Existing competitors do not already solve this well.", "query": "existing competitors coverage"},
         ]}
     elif role == "claim_check":
         data = {"results": [
@@ -67,7 +67,9 @@ def mock_reply(role: str) -> str:
 
 
 class _RetryClient(httpx.AsyncClient):
-    """Briefly retries 502/503 responses and counts each outgoing request."""
+    """Briefly retries 429/502/503 responses (once, honouring Retry-After up to 5s) and counts each request."""
+
+    RETRY_STATUS = (429, 502, 503)
 
     def __init__(self, *args, on_retry=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -78,13 +80,13 @@ class _RetryClient(httpx.AsyncClient):
             if attempt and self.on_retry:
                 self.on_retry()
             r = await super().post(*args, **kwargs)
-            if r.status_code not in (502, 503) or attempt == 1:
+            if r.status_code not in self.RETRY_STATUS or attempt == 1:
                 return r
             try:
                 wait = float(r.headers.get("retry-after", ""))
             except ValueError:
-                wait = 1
-            await asyncio.sleep(min(wait, 2) + 0.2)
+                wait = 2.0 if r.status_code == 429 else 1.0
+            await asyncio.sleep(min(max(wait, 0.0), 5.0) + 0.2)
         return r
 
 
@@ -110,6 +112,21 @@ class LLMClient:
         ]
         self._active_target = self._targets[0] if self._targets else None
         self._role_targets: dict[str, LLMTarget] = {}
+        self._failed: set[LLMTarget] = set()          # targets that failed during this trial
+        self._no_json_mode: set[tuple[str, str]] = set()  # (base_url, model) that reject response_format
+
+    @property
+    def primary_models(self) -> list[str]:
+        return list(self._primary_models)
+
+    @property
+    def degraded(self) -> bool:
+        """True once any model/backend has failed in this trial (so callers should avoid fan-out retries)."""
+        return bool(self._failed)
+
+    def mark_failed(self, target) -> None:
+        if isinstance(target, LLMTarget):
+            self._failed.add(target)
 
     @property
     def model_name(self) -> str:
@@ -125,7 +142,9 @@ class LLMClient:
             if preferred in targets:
                 index = targets.index(preferred)
                 targets = targets[index:]
-        return list(dict.fromkeys(targets))
+        targets = list(dict.fromkeys(targets))
+        healthy = [t for t in targets if t not in self._failed]
+        return healthy or targets  # if everything failed, still try them all
 
     def model_for_role(self, role: str) -> str:
         target = self._role_targets.get(role, self._active_target)
@@ -165,20 +184,27 @@ class LLMClient:
                         json={"model": model_name, "max_tokens": max_tokens, "temperature": temperature,
                               "system": system, "messages": [{"role": "user", "content": user}]})
                 elif p == "openai":
+                    json_mode = (backend.base_url, model_name) not in self._no_json_mode
                     payload = {
                         "model": model_name,
                         "temperature": temperature,
                         "max_tokens": max_tokens,
-                        "response_format": {"type": "json_object"},
                         "messages": [{"role": "system", "content": system},
                                      {"role": "user", "content": user}],
                     }
+                    if json_mode:
+                        payload["response_format"] = {"type": "json_object"}
                     if "openrouter.ai" in backend.base_url:
                         payload["reasoning"] = {"effort": "low", "exclude": True}
-                    r = await c.post(
-                        f"{backend.base_url}/chat/completions",
-                        headers={"Authorization": f"Bearer {backend.api_key}"},
-                        json=payload)
+                    url = f"{backend.base_url}/chat/completions"
+                    headers = {"Authorization": f"Bearer {backend.api_key}"}
+                    r = await c.post(url, headers=headers, json=payload)
+                    if r.status_code == 400 and json_mode:
+                        # Some OpenAI-compatible models reject response_format: remember and retry without it.
+                        self._no_json_mode.add((backend.base_url, model_name))
+                        payload.pop("response_format", None)
+                        self._count_call()
+                        r = await c.post(url, headers=headers, json=payload)
                 else:
                     r = await c.post(
                         f"{backend.ollama_url}/api/chat",
