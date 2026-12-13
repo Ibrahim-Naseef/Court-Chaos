@@ -91,6 +91,21 @@ For example, with an OpenAI-compatible endpoint:
 LLM_MODEL=primary-model-id
 LLM_FALLBACK_MODELS=alternative-model-1,alternative-model-2
 ```
+To fail over across providers, set `LLM_FALLBACK_BACKENDS` to a JSON array of
+up to four distinct, authorized endpoints. A request tries the primary provider
+and its model fallbacks first, then each configured backend. Each backend object
+requires `provider`, `model`, and (for hosted providers) `api_key`; OpenAI-
+compatible endpoints also require `base_url`. `provider` is the API format:
+use `openai` for providers exposing an OpenAI-compatible chat-completions API,
+`anthropic` for Anthropic, or `ollama` for a local Ollama server. Duplicate
+endpoint origins are rejected so multiple keys for the same service are not
+used to rotate around its limits. Put this JSON in the host's secret environment
+settings rather than committing keys.
+
+Example:
+```json
+[{"name":"groq","provider":"openai","base_url":"https://api.groq.com/openai/v1","model":"your-enabled-model","api_key":"YOUR_GROQ_API_KEY"}]
+```
 Run with a volume so case history survives restarts:
 ```bash
 docker run --rm -p 8000:8000 --env-file .env -v court-data:/data chaos-court

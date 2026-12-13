@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.agents import ask_json, extract_json
-from app.config import get_settings
+from app.config import LLMBackend, get_settings
 from app.llm import LLMClient, LLMError
 from app.main import app
 from app.pipeline import run_trial
@@ -30,8 +30,12 @@ def test_llm_call_budget_is_enforced():
 
 def test_llm_uses_next_model_after_rate_limit(monkeypatch):
     settings = replace(get_settings(), provider="openai", api_key="test-key", model="primary",
-                       fallback_models=["backup-1", "backup-2"],
-                       openai_base_url="https://openrouter.ai/api/v1")
+                       fallback_models=[],
+                       openai_base_url="https://openrouter.ai/api/v1",
+                       fallback_backends=[LLMBackend(
+                           provider="openai", name="groq", model="groq-model",
+                           api_key="backup-key", base_url="https://api.groq.com/openai/v1",
+                       )])
     attempts = []
 
     class FakeClient:
@@ -43,30 +47,33 @@ def test_llm_uses_next_model_after_rate_limit(monkeypatch):
 
         async def post(self, url, json, **kwargs):
             assert json["response_format"] == {"type": "json_object"}
-            assert json["reasoning"] == {"effort": "low", "exclude": True}
-            attempts.append(json["model"])
+            if "openrouter.ai" in url:
+                assert json["reasoning"] == {"effort": "low", "exclude": True}
+            attempts.append((url, json["model"]))
             request = httpx.Request("POST", url)
             if len(attempts) == 1:
                 return httpx.Response(429, request=request)
             return httpx.Response(
                 200, request=request,
-                json={"choices": [{"message": {"content": "ok"}}]},
+                json={"choices": [{"message": {"content": '{"points":["Valid argument"]}'}}]},
             )
 
     monkeypatch.setattr("app.llm._RetryClient", lambda **kwargs: FakeClient())
     llm = LLMClient(settings)
 
-    assert asyncio.run(llm.complete("test", "system", "user")) == "ok"
-    assert attempts == ["primary", "backup-1"]
-    assert llm.model_name == "backup-1"
-    assert asyncio.run(llm.complete("test", "system", "user")) == "ok"
-    assert attempts[-1] == "backup-1"
+    result = asyncio.run(ask_json(llm, "defender", "", "", Argument))
+    assert result.points == ["Valid argument"]
+    assert attempts == [
+        ("https://openrouter.ai/api/v1/chat/completions", "primary"),
+        ("https://api.groq.com/openai/v1/chat/completions", "groq-model"),
+    ]
+    assert llm.model_for_role("defender") == "groq-model"
 
     attempts.clear()
     budget_llm = LLMClient(replace(settings, max_llm_calls=1))
     with pytest.raises(LLMError, match="call budget"):
-        asyncio.run(budget_llm.complete("test", "system", "user"))
-    assert attempts == ["primary"]
+        asyncio.run(ask_json(budget_llm, "defender", "", "", Argument))
+    assert attempts == [("https://openrouter.ai/api/v1/chat/completions", "primary")]
 
 
 def test_json_validation_advances_to_fallback_model():
@@ -74,7 +81,7 @@ def test_json_validation_advances_to_fallback_model():
         def __init__(self):
             self.calls = []
 
-        def model_candidates(self, requested=None):
+        def model_candidates(self, requested=None, role=None):
             return ["primary", "backup"]
 
         async def complete(self, role, system, user, temperature=0.7, model=None):
@@ -92,7 +99,7 @@ def test_json_validation_advances_to_fallback_model():
 
 def test_json_parser_tries_later_schema_matching_object():
     class FakeLLM:
-        def model_candidates(self, requested=None):
+        def model_candidates(self, requested=None, role=None):
             return ["primary"]
 
         async def complete(self, *args, **kwargs):
@@ -185,6 +192,34 @@ def test_decision_keys_ignore_whitespace_and_case(monkeypatch):
         first = c.post("/api/cases", json={"case": "Should I learn Rust?"}).json()
         second = c.post("/api/cases", json={"case": "  SHOULD   I learn Rust? "}).json()
         assert first["decision_key"] == second["decision_key"]
+
+
+def test_fallback_backends_load_from_environment(monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "openai")
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://openrouter.ai/api/v1")
+    monkeypatch.setenv(
+        "LLM_FALLBACK_BACKENDS",
+        '[{"provider":"openai","name":"groq","model":"small-model",'
+        '"base_url":"https://api.groq.com/openai/v1","api_key":"secret-for-test"}]',
+    )
+    settings = get_settings()
+
+    assert len(settings.fallback_backends) == 1
+    assert settings.fallback_backends[0].name == "groq"
+    assert settings.fallback_backends[0].model == "small-model"
+    assert "secret-for-test" not in repr(settings.fallback_backends[0])
+
+
+def test_fallback_backend_rejects_duplicate_endpoint(monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "openai")
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://openrouter.ai/api/v1")
+    monkeypatch.setenv(
+        "LLM_FALLBACK_BACKENDS",
+        '[{"provider":"openai","model":"another-model","base_url":'
+        '"https://openrouter.ai/api/v1","api_key":"test-key"}]',
+    )
+    with pytest.raises(ValueError, match="distinct provider endpoints"):
+        get_settings()
 
 
 def test_api_full_case_and_redaction():

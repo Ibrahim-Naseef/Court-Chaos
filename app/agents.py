@@ -51,13 +51,19 @@ def extract_json(text: str):
 
 async def ask_json(llm: LLMClient, role: str, system: str, user: str, model_cls: type[BaseModel],
                    temperature: float = 0.7, model: str | None = None):
-    candidates = llm.model_candidates(model)
+    candidates = llm.model_candidates(model, role=role)
     schema = json.dumps(model_cls.model_json_schema(), separators=(",", ":"))
     system = (system + "\n\nReturn exactly one JSON object matching this schema, with no prose or markdown:\n"
               + schema)
     last_issue = "no JSON object found"
     for candidate in candidates:
-        raw = await llm.complete(role, system, user, temperature=temperature, model=candidate)
+        try:
+            raw = await llm.complete(role, system, user, temperature=temperature, model=candidate)
+        except LLMError as e:
+            if "call budget" in str(e):
+                raise
+            last_issue = str(e)
+            continue
         parsed = False
         for value in extract_json_candidates(raw):
             parsed = True
@@ -76,8 +82,7 @@ async def ask_json(llm: LLMClient, role: str, system: str, user: str, model_cls:
         "%s agent responses did not match %s (%s)", role, model_cls.__name__, last_issue
     )
     raise LLMError(
-        f"The '{role}' agent returned invalid output from all {len(candidates)} configured model(s) "
-        f"(validation: {last_issue})."
+        f"All {len(candidates)} configured model backends failed for '{role}'. Last issue: {last_issue}"
     )
 
 
