@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chaos Court</title>
+<style>
+:root{--paper:#e9edf0;--card:#f7f9fa;--ink:#14202b;--muted:#56656f;--line:#c5cfd6;--def:#1f6f5c;--def-bg:#dcefe9;--pro:#b3412f;--pro-bg:#f5e0db;--judge:#8a6a14;--judge-bg:#f1e8cc;
+--serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;--sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+@media (prefers-color-scheme:dark){:root{--paper:#0f1a22;--card:#17252f;--ink:#e6edf1;--muted:#93a4af;--line:#2c3d49;--def:#5fc2a6;--def-bg:#143a31;--pro:#ee8a76;--pro-bg:#43201a;--judge:#e0bd5c;--judge-bg:#3a2f12}}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 var(--sans)}
+.wrap{max-width:1040px;margin:0 auto;padding:24px 20px 64px}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;border-bottom:2px solid var(--ink);padding-bottom:14px;margin-bottom:26px}
+.brand{font:700 30px/1 var(--serif)}.brand span{color:var(--pro)}.meta{font-size:13px;color:var(--muted)}
+h2{font:700 22px/1.2 var(--serif);margin:0 0 12px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:20px;margin-bottom:20px}
+label{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}label:first-of-type{margin-top:0}
+textarea,select,input{width:100%;font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:4px;padding:10px 12px}
+textarea{resize:vertical;min-height:72px}.row{display:grid;grid-template-columns:2fr 1fr;gap:16px}
+button{font:600 15px var(--sans);cursor:pointer;border:0;border-radius:4px;padding:11px 20px;background:var(--ink);color:var(--paper)}
+button:disabled{opacity:.5;cursor:default}button.ghost{background:none;color:var(--ink);border:1px solid var(--line);padding:6px 12px;font-weight:500}
+:focus-visible{outline:3px solid var(--judge);outline-offset:2px}.hint{font-size:13px;color:var(--muted);margin:6px 0 0}
+.actions{display:flex;align-items:center;gap:14px;margin-top:16px;flex-wrap:wrap}
+.err{background:var(--pro-bg);color:var(--pro);border:1px solid var(--pro);border-radius:4px;padding:10px 14px;margin-top:14px}
+.pipe{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px;padding:0;list-style:none}
+.pipe li{display:flex;align-items:center;gap:8px;font-size:13px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;color:var(--muted);background:var(--paper)}
+.pipe i{width:9px;height:9px;border-radius:50%;background:var(--line)}.pipe .active{color:var(--ink);border-color:var(--ink)}.pipe .active i{background:var(--judge);animation:p 1s infinite}
+.pipe .done{color:var(--ink)}.pipe .done i{background:var(--def)}@keyframes p{50%{opacity:.3}}
+.bench{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px}
+.side{border-radius:6px;padding:18px;border-top:6px solid}.def{background:var(--def-bg);border-color:var(--def)}.pro{background:var(--pro-bg);border-color:var(--pro)}
+.side h3{font:700 18px var(--serif);margin:0}.def h3{color:var(--def)}.pro h3{color:var(--pro)}.role{font-size:13px;color:var(--muted);margin:0 0 10px}.side ul{margin:0;padding-left:18px}.side li{margin-bottom:6px}
+.claims{list-style:none;margin:0;padding:0}.claims li{display:flex;gap:12px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--line)}.claims li:last-child{border:0}
+.note{display:block;font-size:13px;color:var(--muted)}
+.tag{flex:none;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;min-width:92px;text-align:center}
+.verified{background:var(--def-bg);color:var(--def)}.unverified{background:var(--judge-bg);color:var(--judge)}.false{background:var(--pro-bg);color:var(--pro)}
+.jury{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.juror{border:1px solid var(--line);border-radius:6px;padding:14px;background:var(--paper)}
+.juror b{display:block;font-family:var(--serif);font-size:17px}.juror small{color:var(--muted)}.vote{margin-top:8px;font-weight:600}.vote.for{color:var(--def)}.vote.against{color:var(--pro)}
+.verdict{background:var(--judge-bg);border:2px solid var(--judge);border-radius:6px;padding:28px;margin-bottom:20px}
+.verdict .label{font-size:14px;color:var(--judge);font-weight:600}.ruling{font:700 clamp(32px,6vw,56px)/1.05 var(--serif);margin:6px 0 18px;letter-spacing:-.02em}
+.meter{height:12px;border-radius:6px;background:var(--paper);overflow:hidden;border:1px solid var(--line)}.meter div{height:100%;background:var(--judge);transition:width 1s ease}
+.conf{font-size:14px;margin:6px 0 20px}.cols{display:grid;grid-template-columns:1fr 1fr;gap:24px}.cols h4{margin:0 0 6px}.cols ul,.cols ol{margin:0;padding-left:20px}
+.guard{font-size:14px;color:var(--muted);margin-top:18px;border-top:1px solid var(--line);padding-top:12px}
+#history{display:flex;gap:8px;flex-wrap:wrap}[hidden]{display:none!important}
+@media (max-width:720px){.row,.bench,.cols,.jury{grid-template-columns:1fr}.wrap{padding:16px 14px 48px}}
+@media (prefers-reduced-motion:reduce){.meter div{transition:none}.pipe .active i{animation:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><div class="brand">Chaos <span>Court</span></div><div class="meta" id="meta"></div></header>
+
+<section class="panel">
+  <h2>Open a case</h2>
+  <label for="case">What are you deciding?</label>
+  <textarea id="case" maxlength="2000" placeholder="Example: Should I quit my job to build a SaaS for dentists?"></textarea>
+  <div class="row">
+    <div><label for="ctx">Context</label><textarea id="ctx" maxlength="2000" placeholder="Savings, experience, constraints"></textarea>
+    <p class="hint">Emails, phone numbers and card numbers are removed before anything is sent to the model.</p></div>
+    <div><label for="mode">Case type</label><select id="mode"><option>Startup idea</option><option>Career move</option><option>Tech architecture</option><option>Essay topic</option></select>
+    <div id="tokrow" hidden><label for="tok">Access token</label><input id="tok" type="password" autocomplete="off"></div></div>
+  </div>
+  <div class="actions"><button id="go">Open case</button><span class="hint" style="margin:0" id="status"></span></div>
+  <div class="err" id="err" role="alert" hidden></div>
+</section>
+
+<section id="histsec" hidden class="panel"><h2>Your recent cases</h2><div id="history"></div></section>
+
+<section id="trial" hidden>
+  <ul class="pipe" id="pipe" aria-label="Trial progress">
+    <li><i></i>Defender</li><li><i></i>Prosecutor</li><li><i></i>Fact-check</li><li><i></i>Jury</li><li><i></i>Judge</li>
+  </ul>
+  <div class="bench" id="bench"></div>
+  <section class="panel" id="claimsec" hidden><h2>Fact-check</h2><ul class="claims" id="claims"></ul></section>
+  <section class="panel" id="jurysec" hidden><h2>Jury</h2><div class="jury" id="jury"></div></section>
+  <section class="verdict" id="verdict" hidden></section>
+</section>
+</div>
+<script>
+const $=s=>document.querySelector(s),STAGES=["defender","prosecutor","factcheck","jury","judge"];
+let cfg={},timer=null;
+function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function hdr(){const h={"content-type":"application/json"},t=localStorage.getItem("cc-token");if(t)h["x-access-token"]=t;return h}
+function showErr(m){const e=$("#err");e.textContent=m||"";e.hidden=!m}
+function ids(){try{return JSON.parse(localStorage.getItem("cc-cases")||"[]")}catch(e){return[]}}
+function remember(id,label){const l=ids().filter(x=>x.id!==id);l.unshift({id,label:label.slice(0,40)});try{localStorage.setItem("cc-cases",JSON.stringify(l.slice(0,8)))}catch(e){}drawHistory()}
+function drawHistory(){const box=$("#history");box.replaceChildren();const l=ids();$("#histsec").hidden=!l.length;
+  l.forEach(x=>{const b=el("button","ghost",x.label);b.onclick=()=>{poll(x.id)};box.append(b)})}
+function side(cls,title,role,pts){const a=el("article","side "+cls);a.append(el("h3",null,title),el("p","role",role));const u=el("ul");pts.forEach(p=>u.append(el("li",null,p)));a.append(u);return a}
+function list(tag,items){const u=el(tag);items.forEach(i=>u.append(el("li",null,i)));return u}
+function render(c){
+  const r=c.result||{},idx=STAGES.indexOf(c.stage);
+  $("#trial").hidden=false;
+  document.querySelectorAll("#pipe li").forEach((li,i)=>{li.className=c.status==="done"||(idx>=0&&i<idx)?"done":(i===idx&&c.status!=="error"?"active":"")});
+  const bench=$("#bench");bench.replaceChildren();
+  if(r.defender)bench.append(side("def","Defender","Argues for your idea",r.defender.points));
+  if(r.prosecutor)bench.append(side("pro","Prosecutor","Argues against and rebuts",r.prosecutor.points));
+  const cl=$("#claims");cl.replaceChildren();$("#claimsec").hidden=!r.claims;
+  (r.claims||[]).forEach(x=>{const li=el("li");li.append(el("span","tag "+x.status,x.status[0].toUpperCase()+x.status.slice(1)));const d=el("div",null,x.text);if(x.note)d.append(el("span","note",x.note));li.append(d);cl.append(li)});
+  const j=$("#jury");j.replaceChildren();$("#jurysec").hidden=!r.votes;
+  (r.votes||[]).forEach(v=>{const d=el("div","juror");d.append(el("b",null,v.juror),el("small",null,v.persona+" · "+v.model),el("div","vote "+v.vote,v.vote==="for"?"Votes for":"Votes against"),el("small",null,v.reason));j.append(d)});
+  const vd=$("#verdict");vd.hidden=!r.verdict;
+  if(r.verdict){const v=r.verdict;vd.replaceChildren(el("div","label","The Judge’s ruling"),el("div","ruling",v.ruling));
+    const m=el("div","meter"),b=el("div");b.style.width="0";m.append(b);setTimeout(()=>b.style.width=v.confidence+"%",50);
+    const cols=el("div","cols"),a=el("div"),n=el("div");a.append(el("h4",null,"Key risks"),list("ul",v.key_risks));n.append(el("h4",null,"Next steps"),list("ol",v.next_steps));cols.append(a,n);
+    vd.append(m,el("p","conf","Confidence: "+v.confidence+"%"),cols);
+    const notes=(r.notes||[]).concat(r.disclaimer?[r.disclaimer]:[]);
+    if(notes.length){const g=el("div","guard");g.append(el("b",null,"Guardrails and notes"),list("ul",notes));vd.append(g)}}
+  if(c.status==="error")showErr(c.error||"The trial failed.");
+}
+async function poll(id){
+  clearInterval(timer);showErr("");
+  const tick=async()=>{
+    const res=await fetch("/api/cases/"+id,{headers:hdr()});
+    if(!res.ok){clearInterval(timer);showErr("Could not load that case.");$("#go").disabled=false;return}
+    const c=await res.json();render(c);
+    if(c.status==="done"||c.status==="error"){clearInterval(timer);$("#go").disabled=false;$("#status").textContent=""}
+    else $("#status").textContent="The court is in session…";
+  };
+  await tick();timer=setInterval(tick,1200);
+}
+async function submit(){
+  showErr("");if($("#tok").value)localStorage.setItem("cc-token",$("#tok").value);
+  $("#go").disabled=true;
+  const body={case:$("#case").value,context:$("#ctx").value,mode:$("#mode").value};
+  try{
+    const res=await fetch("/api/cases",{method:"POST",headers:hdr(),body:JSON.stringify(body)});
+    const data=await res.json();
+    if(!res.ok){const d=data.detail;showErr(typeof d==="object"&&d.message?d.message:"Could not open the case. Check the form.");$("#go").disabled=false;return}
+    remember(data.id,body.case);
+    if(data.redactions&&data.redactions.length)$("#status").textContent="Removed from your text: "+data.redactions.join(", ");
+    poll(data.id);
+  }catch(e){showErr("Could not reach the server.");$("#go").disabled=false}
+}
+$("#go").onclick=submit;
+(async()=>{try{cfg=await (await fetch("/api/config")).json();$("#meta").textContent="Model: "+cfg.provider+(cfg.provider==="mock"?" (offline demo)":" / "+cfg.model);$("#tokrow").hidden=!cfg.requires_token}catch(e){}drawHistory()})();
+</script>
+</body>
+</html>

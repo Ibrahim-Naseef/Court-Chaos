@@ -1,0 +1,26 @@
+services:
+  app:
+    build: .
+    image: chaos-court:local
+    ports: ["8000:8000"]
+    env_file: [.env]
+    volumes: [court-data:/data]
+    restart: unless-stopped
+
+  # Optional free, local models:  docker compose --profile local-llm up --build
+  # Then set in .env:  LLM_PROVIDER=ollama  OLLAMA_URL=http://ollama:11434
+  # and pull a model once:  docker compose exec ollama ollama pull llama3.2
+  ollama:
+    image: ollama/ollama
+    profiles: ["local-llm"]
+    volumes: [ollama-models:/root/.ollama]
+    ports: ["11434:11434"]
+    # For an NVIDIA GPU, uncomment:
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices: [{driver: nvidia, count: all, capabilities: [gpu]}]
+
+volumes:
+  court-data:
+  ollama-models:
