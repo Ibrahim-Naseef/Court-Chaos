@@ -44,11 +44,78 @@ button:disabled{opacity:.5;cursor:default}button.ghost{background:none;color:var
 #history{display:flex;gap:8px;flex-wrap:wrap}[hidden]{display:none!important}
 @media (max-width:720px){.row,.bench,.cols,.jury{grid-template-columns:1fr}.wrap{padding:16px 14px 48px}}
 @media (prefers-reduced-motion:reduce){.meter div{transition:none}.pipe .active i{animation:none}}
+
+:root{--paper:#edf1f5;--card:#fff;--ink:#17243a;--muted:#637187;--line:#d8e0e9;--def:#167a67;--def-bg:#e1f3ed;--pro:#b84b3e;--pro-bg:#fae8e4;--judge:#a77918;--judge-bg:#fbf3dc;--shadow:0 18px 48px rgba(24,39,62,.09);--shadow-deep:0 24px 60px rgba(24,39,62,.16)}
+@media(prefers-color-scheme:dark){:root{--paper:#101722;--card:#192435;--ink:#e8eef8;--muted:#a0aec0;--line:#2c3b50;--def:#62c5a5;--def-bg:#16382f;--pro:#f08b7d;--pro-bg:#3e2525;--judge:#e3bd5a;--judge-bg:#3a311d;--shadow:0 18px 48px rgba(0,0,0,.2);--shadow-deep:0 24px 60px rgba(0,0,0,.3)}}
+body{min-height:100vh;background:radial-gradient(ellipse at 12% 0%,rgba(203,219,239,.65),transparent 42%),radial-gradient(ellipse at 92% 18%,rgba(250,229,194,.34),transparent 34%),var(--paper)}
+.wrap{max-width:1080px;padding-top:30px}
+header{align-items:center;border:0;padding:0 0 18px;margin-bottom:24px}
+.brand{display:flex;align-items:center;gap:12px;font:700 29px/1 var(--serif);letter-spacing:-.03em}
+.brand .brand-mark{display:grid;place-items:center;width:48px;height:48px;border:1px solid rgba(255,255,255,.22);border-radius:15px;color:#fff;background:linear-gradient(145deg,#293e5c,#132238);box-shadow:inset 0 1px 0 rgba(255,255,255,.24),0 8px 18px rgba(22,39,65,.24);transform:perspective(500px) rotateY(-8deg) rotateX(5deg)}
+.brand-mark svg{width:26px;height:26px}
+.brand .brand-name{color:var(--ink)}
+.brand-name em{font-style:normal;color:var(--pro)}
+.meta{padding:6px 11px;border:1px solid var(--line);border-radius:999px;background:color-mix(in srgb,var(--card) 76%,transparent);box-shadow:0 3px 10px rgba(30,50,80,.05)}
+.meta:empty{display:none}
+.panel{border-radius:17px;padding:24px;border-color:color-mix(in srgb,var(--line) 78%,transparent);box-shadow:var(--shadow);transition:box-shadow .2s ease,transform .2s ease}
+.panel:hover{box-shadow:var(--shadow-deep);transform:translateY(-2px)}
+h2{display:flex;align-items:center;gap:10px;font-size:23px;letter-spacing:-.02em}
+.heading-icon{display:grid;place-items:center;width:36px;height:36px;border-radius:11px;color:var(--judge);background:var(--judge-bg);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 4px 10px rgba(38,48,62,.08)}
+.heading-icon svg{width:19px;height:19px}
+textarea,select,input{border-radius:10px;padding:12px 14px;transition:border-color .18s ease,box-shadow .18s ease}
+textarea:focus,select:focus,input:focus{border-color:var(--judge);box-shadow:0 0 0 4px color-mix(in srgb,var(--judge) 17%,transparent);outline:0}
+.prompt-tips{border:1px solid color-mix(in srgb,var(--judge) 22%,var(--line));border-left:4px solid var(--judge);border-radius:11px;padding:12px 15px}
+button{border-radius:10px;box-shadow:0 7px 16px rgba(20,35,55,.16);transition:transform .16s ease,box-shadow .16s ease,filter .16s ease}
+button:not(:disabled):hover{transform:translateY(-2px);box-shadow:0 11px 22px rgba(20,35,55,.22);filter:brightness(1.06)}
+button:not(:disabled):active{transform:translateY(0) scale(.99)}
+button.ghost{box-shadow:none;border-radius:999px}
+button.ghost:not(:disabled):hover{box-shadow:0 4px 12px rgba(20,35,55,.08)}
+.primary-btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:46px;background:linear-gradient(135deg,#243b59,#14243b);color:#fff}
+.primary-btn svg{width:18px;height:18px}
+.primary-btn.is-loading svg{display:none}
+.primary-btn.is-loading:before{content:"";width:16px;height:16px;border:2px solid rgba(255,255,255,.38);border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite}
+.actions{gap:12px}
+.err{border-radius:11px}
+.pipe{gap:9px;margin:2px 0 18px}
+.pipe li{border-radius:999px;padding:8px 13px;background:color-mix(in srgb,var(--card) 80%,transparent);box-shadow:0 4px 12px rgba(20,35,55,.05);transition:transform .18s ease,border-color .18s ease}
+.pipe li.active{box-shadow:0 5px 16px color-mix(in srgb,var(--judge) 20%,transparent);transform:translateY(-1px)}
+.pipe .active i{position:relative;background:transparent;animation:none}
+.pipe .active i:after{content:"";position:absolute;inset:-3px;border:2px solid var(--judge);border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
+.bench{gap:16px;perspective:1000px}
+.side{position:relative;overflow:hidden;border-radius:15px;padding:20px;border-top-width:5px;box-shadow:0 12px 25px rgba(24,39,62,.08);transition:transform .2s ease,box-shadow .2s ease}
+.side:after{content:"";position:absolute;right:-35px;top:-45px;width:130px;height:130px;border-radius:50%;background:rgba(255,255,255,.24);pointer-events:none}
+.side:hover{transform:translateY(-3px) rotateX(1deg);box-shadow:0 18px 34px rgba(24,39,62,.14)}
+.side h3{position:relative;z-index:1;font-size:20px}
+.side ul{position:relative;z-index:1}
+.claims li{gap:14px;padding:13px 0}
+.tag{border-radius:999px;padding:4px 10px;min-width:98px}
+.jury{gap:13px}
+.juror{border-radius:14px;padding:17px;box-shadow:0 7px 18px rgba(24,39,62,.06);transition:transform .18s ease,box-shadow .18s ease}
+.juror:hover{transform:translateY(-3px);box-shadow:0 13px 25px rgba(24,39,62,.12)}
+.verdict{position:relative;overflow:hidden;border-radius:20px;padding:30px;border-width:1px;box-shadow:0 18px 42px color-mix(in srgb,var(--judge) 14%,transparent)}
+.verdict:before{content:"";position:absolute;right:-80px;top:-110px;width:280px;height:280px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.34),transparent 68%);pointer-events:none}
+.verdict>*{position:relative}
+.meter{height:14px;border-radius:999px}
+.meter div{border-radius:999px;background:linear-gradient(90deg,var(--judge),#d0a53c)}
+.loading-state{display:grid;grid-template-columns:1fr;gap:15px;padding:18px;margin:0 0 18px;border:1px solid var(--line);border-radius:16px;background:color-mix(in srgb,var(--card) 85%,transparent);box-shadow:var(--shadow)}
+.loading-head{display:flex;align-items:center;gap:12px}
+.loader-ring{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:13px;background:var(--judge-bg);color:var(--judge);box-shadow:inset 0 1px 0 rgba(255,255,255,.5)}
+.loader-ring:before{content:"";width:19px;height:19px;border:2px solid color-mix(in srgb,var(--judge) 24%,transparent);border-top-color:var(--judge);border-radius:50%;animation:spin .8s linear infinite}
+.loading-copy{display:grid;gap:2px}
+.loading-copy strong{font-family:var(--serif);font-size:17px}
+.loading-copy span{font-size:13px;color:var(--muted)}
+.skeleton-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.skeleton-card{height:48px;border-radius:11px;background:linear-gradient(100deg,color-mix(in srgb,var(--line) 55%,var(--card)) 20%,color-mix(in srgb,var(--card) 55%,white) 40%,color-mix(in srgb,var(--line) 55%,var(--card)) 60%);background-size:200% 100%;animation:shimmer 1.5s ease-in-out infinite}
+#status:not(:empty):before{content:"";display:inline-block;width:11px;height:11px;margin-right:8px;vertical-align:-1px;border:2px solid var(--line);border-top-color:var(--judge);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes shimmer{to{background-position:-200% 0}}
+@media(max-width:720px){.wrap{padding:14px 13px 40px}.brand{font-size:25px}.brand .brand-mark{width:42px;height:42px}.panel{padding:18px;border-radius:14px}.pipe{gap:6px}.pipe li{padding:7px 10px;font-size:12px}.skeleton-row{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 </style>
 </head>
 <body>
 <div class="wrap">
-<header><div class="brand">Chaos <span>Court</span></div><div class="meta" id="meta"></div><button id="logout" class="ghost" hidden>Log out</button></header>
+<header><div class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v17M6 6h12M6 6 2.5 13h7L6 6Zm12 0-3.5 7h7L18 6ZM8 21h8M4 13c0 2 1.1 3 2 3s2-.9 2-3m8 0c0 2 1.1 3 2 3s2-.9 2-3"/></svg></span><span class="brand-name">Chaos <em>Court</em></span></div><div class="meta" id="meta"></div><button id="logout" class="ghost" hidden>Log out</button></header>
 
 <section id="authGate" class="panel" hidden>
   <h2>Sign in</h2>
@@ -61,7 +128,7 @@ button:disabled{opacity:.5;cursor:default}button.ghost{background:none;color:var
 
 <div id="app" hidden>
 <section class="panel">
-  <h2>Open a case</h2>
+  <h2><span class="heading-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 7v5c0 5 3.4 8 8 9 4.6-1 8-4 8-9V7l-8-4Z"/><path d="m8.5 12 2.2 2.2 4.8-5"/></svg></span>Open a case</h2>
   <label for="case">What are you deciding?</label>
   <div class="prompt-tips"><strong>For a useful result:</strong><ol>
     <li>State the specific choice and options you are weighing.</li>
@@ -75,7 +142,7 @@ button:disabled{opacity:.5;cursor:default}button.ghost{background:none;color:var
     <div><label for="mode">Case type</label><select id="mode"><option>Startup idea</option><option>Career move</option><option>Tech architecture</option><option>Essay topic</option></select>
     </div>
   </div>
-  <div class="actions"><button id="go">Open case</button><span class="hint" style="margin:0" id="status"></span></div>
+  <div class="actions"><button id="go" class="primary-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg><span>Open case</span></button><span class="hint" style="margin:0" id="status" role="status" aria-live="polite"></span></div>
   <div class="err" id="err" role="alert" hidden></div>
 </section>
 
@@ -85,6 +152,10 @@ button:disabled{opacity:.5;cursor:default}button.ghost{background:none;color:var
   <ul class="pipe" id="pipe" aria-label="Trial progress">
     <li><i></i>Defender</li><li><i></i>Prosecutor</li><li><i></i>Fact-check</li><li><i></i>Jury</li><li><i></i>Judge</li>
   </ul>
+  <div class="loading-state" id="loading" hidden role="status" aria-live="polite">
+    <div class="loading-head"><span class="loader-ring" aria-hidden="true"></span><div class="loading-copy"><strong id="loadingTitle">Preparing the hearing</strong><span id="loadingText">The court is reviewing your case.</span></div></div>
+    <div class="skeleton-row" aria-hidden="true"><span class="skeleton-card"></span><span class="skeleton-card"></span></div>
+  </div>
   <div class="bench" id="bench"></div>
   <section class="panel" id="claimsec" hidden><h2>Fact-check</h2><ul class="claims" id="claims"></ul></section>
   <section class="panel" id="jurysec" hidden><h2>Jury</h2><div class="jury" id="jury"></div></section>
@@ -94,6 +165,7 @@ button:disabled{opacity:.5;cursor:default}button.ghost{background:none;color:var
 </div>
 <script>
 const $=s=>document.querySelector(s),STAGES=["defender","prosecutor","factcheck","jury","judge"];
+const STAGE_LABELS={defender:"Defender is preparing an argument",prosecutor:"Prosecutor is reviewing the case",factcheck:"Fact-checking claims against sources",jury:"The jury is considering both sides",judge:"The judge is preparing a verdict"};
 let cfg={},timer=null;
 function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 function hdr(){return {"content-type":"application/json"}}
@@ -121,6 +193,9 @@ function list(tag,items){const u=el(tag);items.forEach(i=>u.append(el("li",null,
 function render(c){
   const r=c.result||{},idx=STAGES.indexOf(c.stage);
   $("#trial").hidden=false;
+  $("#loading").hidden=c.status!=="running";
+  $("#loadingTitle").textContent=STAGE_LABELS[c.stage]||"The court is in session";
+  $("#loadingText").textContent="Results appear here as each stage completes.";
   document.querySelectorAll("#pipe li").forEach((li,i)=>{li.className=c.status==="done"||(idx>=0&&i<idx)?"done":(i===idx&&c.status!=="error"?"active":"")});
   const bench=$("#bench");bench.replaceChildren();
   if(r.defender)bench.append(side("def","Defender","Argues for your idea",r.defender.points));
@@ -142,10 +217,10 @@ async function poll(id){
   clearInterval(timer);showErr("");
   const tick=async()=>{
     const res=await fetch("/api/cases/"+id,{headers:hdr()});
-    if(res.status===401){clearInterval(timer);showAuth();return}
-    if(!res.ok){clearInterval(timer);showErr("Could not load that case.");$("#go").disabled=false;return}
+    if(res.status===401){clearInterval(timer);$("#go").disabled=false;$("#go").classList.remove("is-loading");showAuth();return}
+    if(!res.ok){clearInterval(timer);showErr("Could not load that case.");$("#go").disabled=false;$("#go").classList.remove("is-loading");return}
     const c=await res.json();render(c);
-    if(c.status==="done"||c.status==="error"){clearInterval(timer);$("#go").disabled=false;$("#status").textContent=""}
+    if(c.status==="done"||c.status==="error"){clearInterval(timer);$("#go").disabled=false;$("#go").classList.remove("is-loading");$("#status").textContent=""}
     else $("#status").textContent="The court is in session…";
   };
   await tick();timer=setInterval(tick,1200);
@@ -153,15 +228,16 @@ async function poll(id){
 async function submit(){
   showErr("");
   $("#go").disabled=true;
+  $("#go").classList.add("is-loading");
   const body={case:$("#case").value,context:$("#ctx").value,mode:$("#mode").value};
   try{
     const res=await fetch("/api/cases",{method:"POST",headers:hdr(),body:JSON.stringify(body)});
     const data=await res.json();
-    if(!res.ok){const d=data.detail;showErr(typeof d==="object"&&d.message?d.message:"Could not open the case. Check the form.");$("#go").disabled=false;return}
+    if(!res.ok){const d=data.detail;showErr(typeof d==="object"&&d.message?d.message:"Could not open the case. Check the form.");$("#go").disabled=false;$("#go").classList.remove("is-loading");return}
     remember(data.id,body.case,data.decision_key);
     if(data.redactions&&data.redactions.length)$("#status").textContent="Removed from your text: "+data.redactions.join(", ");
     poll(data.id);
-  }catch(e){showErr("Could not reach the server.");$("#go").disabled=false}
+  }catch(e){showErr("Could not reach the server.");$("#go").disabled=false;$("#go").classList.remove("is-loading")}
 }
 function showAuth(){clearInterval(timer);$("#app").hidden=true;$("#authGate").hidden=false;$("#logout").hidden=true;$("#accessToken").focus()}
 function showApp(){showAuthError("");$("#authGate").hidden=true;$("#app").hidden=false;$("#logout").hidden=!(cfg.requires_token);loadHistory()}
